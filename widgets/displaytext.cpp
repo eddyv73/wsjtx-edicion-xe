@@ -697,7 +697,15 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
   // Edición XE: bandera del país de la estación, al inicio de la información agregada
   if (dxCall.size () > 2)
     {
-      auto flag = Flags::flag_for_prefix (logBook.countries ()->lookup (dxCall).primary_prefix);
+      auto const& entity = logBook.countries ()->lookup (dxCall);
+      auto flag = Flags::flag_for_prefix (entity.primary_prefix);
+      // y aviso para el mapa en vivo (cty.dat usa longitud positiva hacia el oeste)
+      if (!decodedText.isLowConfidence () && !dxCall.contains ('<') && !dxCall.contains ("...")
+          && entity.entity_name.size ())
+        {
+          Q_EMIT station_decoded (dxCall, dxGrid, decodedText.snr (), currentBand, CQcall,
+                                  entity.entity_name, flag, entity.latitude, -entity.longtitude);
+        }
       if (flag.size ())
         {
           int nb = message.indexOf (QChar::Nbsp);

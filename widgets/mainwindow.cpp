@@ -1402,6 +1402,7 @@ void MainWindow::on_the_minute ()
 MainWindow::~MainWindow()
 {
   if(m_astroWidget) m_astroWidget.reset ();
+  if(m_mapWindow) m_mapWindow.reset ();
   if(m_QSYMessageCreatorWidget) m_QSYMessageCreatorWidget.reset ();
   if(m_QSYMessageWidget) m_QSYMessageWidget.reset ();
   if(m_qsymonitorWidget) m_qsymonitorWidget.reset ();
@@ -1450,6 +1451,7 @@ void MainWindow::writeSettings()
   m_settings->setValue("DXcall",ui->dxCallEntry->text());
   m_settings->setValue("DXgrid",ui->dxGridEntry->text());
   m_settings->setValue("AstroDisplayed", m_astroWidget && m_astroWidget->isVisible());
+  m_settings->setValue("LiveMapDisplayed", m_mapWindow && m_mapWindow->isVisible());
   m_settings->setValue("MsgAvgDisplayed", m_msgAvgWidget && m_msgAvgWidget->isVisible ());
   m_settings->setValue("FoxLogDisplayed", m_foxLogWindow && m_foxLogWindow->isVisible ());
   m_settings->setValue("ContestLogDisplayed", m_contestLogWindow && m_contestLogWindow->isVisible ());
@@ -1692,6 +1694,7 @@ void MainWindow::readSettings()
   m_path = m_settings->value("MRUdir", m_config.save_directory ().absolutePath ()).toString ();
   m_txFirst = m_settings->value("TxFirst",false).toBool();
   auto displayAstro = m_settings->value ("AstroDisplayed", false).toBool ();
+  auto displayLiveMap = m_settings->value ("LiveMapDisplayed", true).toBool ();
   auto displayMsgAvg = m_settings->value ("MsgAvgDisplayed", false).toBool ();
   auto displayFoxLog = m_settings->value ("FoxLogDisplayed", false).toBool ();
   auto displayContestLog = m_settings->value ("ContestLogDisplayed", false).toBool ();
@@ -1717,6 +1720,7 @@ void MainWindow::readSettings()
 
   // do this outside of settings group because it uses groups internally
   ui->actionAstronomical_data->setChecked (displayAstro);
+  ui->actionLive_map->setChecked (displayLiveMap);
   ui->actionEnable_QSY_Popups->setChecked (enableQSYpopups);
 
   // do this in the General group because we save the parameters from various places
@@ -4477,6 +4481,7 @@ void MainWindow::closeEvent(QCloseEvent * e)
   m_config.transceiver_offline ();
   writeSettings ();
   if(m_astroWidget) m_astroWidget.reset ();
+  if(m_mapWindow) m_mapWindow.reset ();
   if(m_QSYMessageCreatorWidget) {
     QCloseEvent closeEvent;
     QApplication::sendEvent(m_QSYMessageCreatorWidget.data(), &closeEvent);
@@ -4758,6 +4763,34 @@ void MainWindow::trim_view (bool checked)
   ui->verticalLayout_7->layout()->setSpacing(spacing);
   ui->verticalLayout_8->layout()->setSpacing(spacing);
   ui->tab->layout()->setSpacing(spacing);
+}
+
+// Edición XE: mapa en vivo. Se crea una sola vez y sigue juntando estaciones aunque esté oculto.
+void MainWindow::ensure_live_map ()
+{
+  if (m_mapWindow) return;
+  m_mapWindow.reset (new MapWindow {m_settings});
+  m_mapWindow->setWindowIcon (windowIcon ());
+  m_mapWindow->set_home (m_config.my_grid ());
+  connect (m_mapWindow.data (), &MapWindow::closed, [this] {
+      ui->actionLive_map->setChecked (false);
+    });
+  connect (ui->decodedTextBrowser, &DisplayText::station_decoded, m_mapWindow.data (), &MapWindow::add_decode);
+}
+
+void MainWindow::on_actionLive_map_toggled (bool checked)
+{
+  ensure_live_map ();
+  if (checked)
+    {
+      m_mapWindow->set_home (m_config.my_grid ());
+      m_mapWindow->showNormal ();
+      m_mapWindow->raise ();
+    }
+  else
+    {
+      m_mapWindow->hide ();
+    }
 }
 
 void MainWindow::on_actionAstronomical_data_toggled (bool checked)

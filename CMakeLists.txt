@@ -300,6 +300,8 @@ set (wsjtx_CXXSRCS
   widgets/logqso.cpp
   widgets/displaytext.cpp
   widgets/Flags.cpp
+  widgets/MapWindow.cpp
+  widgets/WorldLand.cpp
   Decoder/decodedtext.cpp
   getfile.cpp
   Audio/soundout.cpp

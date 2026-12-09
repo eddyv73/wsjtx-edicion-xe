@@ -44,6 +44,7 @@
 #include "Network/Cloudlog.hpp"
 #include "logbook/logbook.h"
 #include "astro.h"
+#include "MapWindow.hpp"
 #include "widgets/QSYMessageCreator.h"
 #include "widgets/QSYMessage.h"
 #include "widgets/qsymonitor.h"
@@ -376,6 +377,8 @@ private slots:
   void handle_transceiver_failure (QString const& reason);
   void handle_leavingSettings();
   void on_actionAstronomical_data_toggled (bool);
+  void on_actionLive_map_toggled (bool);           // Edición XE
+  void ensure_live_map ();                          // Edición XE
   void on_actionQSYMessage_Creator_triggered();
   void on_actionQSY_Monitor_triggered();
   void alertQSYmessage();
@@ -533,6 +536,7 @@ private:
   QScopedPointer<FastGraph> m_fastGraph;
   QScopedPointer<LogQSO> m_logDlg;
   QScopedPointer<Astro> m_astroWidget;
+  QScopedPointer<MapWindow> m_mapWindow;           // Edición XE
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;
   QScopedPointer<QSYMonitor> m_qsymonitorWidget;
