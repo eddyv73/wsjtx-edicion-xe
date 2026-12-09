@@ -28,6 +28,7 @@
 #include "Logger.hpp"
 
 #include "qt_helpers.hpp"
+#include "Flags.hpp"
 #include "moc_displaytext.cpp"
 
 bool play_CQ = false;
@@ -692,6 +693,24 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
       alertsTimer.start (1000);
     }
   }
+
+  // Edición XE: bandera del país de la estación, al inicio de la información agregada
+  if (dxCall.size () > 2)
+    {
+      auto flag = Flags::flag_for_prefix (logBook.countries ()->lookup (dxCall).primary_prefix);
+      if (flag.size ())
+        {
+          int nb = message.indexOf (QChar::Nbsp);
+          if (nb >= 0)
+            {
+              message.insert (nb + 1, flag + ' ');
+            }
+          else
+            {
+              message = leftJustifyAppendage (message, flag);
+            }
+        }
+    }
 
   insertText (message.trimmed (), bg, fg, decodedText.call (), dxCall);
 }
