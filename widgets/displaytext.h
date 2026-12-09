@@ -48,7 +48,8 @@ public:
   // Edición XE: una estación decodificada, para el mapa en vivo
   Q_SIGNAL void station_decoded (QString const& call, QString const& grid, int snr, QString const& band,
                                  bool is_cq, QString const& country, QString const& flag,
-                                 float lat, float lon_east) const;
+                                 float lat, float lon_east,
+                                 QString const& to_call, QString const& raw_line) const;
 
   Q_SLOT void insertText (QString const& text, QColor bg = QColor {}, QColor fg = QColor {}
                           , QString const& call1 = QString {}, QString const& call2 = QString {}, QTextCursor::MoveOperation location=QTextCursor::End);

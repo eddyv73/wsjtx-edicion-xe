@@ -379,6 +379,7 @@ private slots:
   void on_actionAstronomical_data_toggled (bool);
   void on_actionLive_map_toggled (bool);           // Edición XE
   void ensure_live_map ();                          // Edición XE
+  void reply_from_live_map (QString const& line);   // Edición XE
   void on_actionQSYMessage_Creator_triggered();
   void on_actionQSY_Monitor_triggered();
   void alertQSYmessage();

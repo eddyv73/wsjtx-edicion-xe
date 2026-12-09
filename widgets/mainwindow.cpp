@@ -4772,10 +4772,36 @@ void MainWindow::ensure_live_map ()
   m_mapWindow.reset (new MapWindow {m_settings});
   m_mapWindow->setWindowIcon (windowIcon ());
   m_mapWindow->set_home (m_config.my_grid ());
+  m_mapWindow->set_my_call (m_config.my_callsign ());
+  m_mapWindow->set_band_source ([this] { return m_config.bands ()->find (m_freqNominal); });
+  m_mapWindow->set_country_lookup ([this] (QString const& call) {
+      return m_logBook.countries ()->lookup (call).entity_name;
+    });
+  connect (m_mapWindow.data (), &MapWindow::reply_requested, this, &MainWindow::reply_from_live_map);
   connect (m_mapWindow.data (), &MapWindow::closed, [this] {
       ui->actionLive_map->setChecked (false);
     });
   connect (ui->decodedTextBrowser, &DisplayText::station_decoded, m_mapWindow.data (), &MapWindow::add_decode);
+}
+
+// Edición XE: contestarle a un CQ desde el panel "¿A quién le contesto?" del mapa,
+// igual que hacer doble clic en esa línea de Band Activity
+void MainWindow::reply_from_live_map (QString const& line)
+{
+  if (m_mode == "FST4W" || SpecOp::FOX == m_specOp) return;
+  m_bMyCallStd = stdCall (m_config.my_callsign ());
+  m_bHisCallStd = stdCall (m_hisCall);
+  set_dateTimeQSO (-1);
+  DecodedText message {line.trimmed ().left (61).remove ("TU; ")};
+  m_muted = true;
+  m_bDoubleClicked = true;
+  m_hisCall0 = m_hisCall;
+  processMessage (message, Qt::NoModifier);
+  m_muted = false;
+  tx_watchdog (false);
+  show ();
+  raise ();
+  activateWindow ();
 }
 
 void MainWindow::on_actionLive_map_toggled (bool checked)
@@ -4784,6 +4810,7 @@ void MainWindow::on_actionLive_map_toggled (bool checked)
   if (checked)
     {
       m_mapWindow->set_home (m_config.my_grid ());
+      m_mapWindow->set_my_call (m_config.my_callsign ());
       m_mapWindow->showNormal ();
       m_mapWindow->raise ();
     }

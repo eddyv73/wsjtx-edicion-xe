@@ -703,8 +703,12 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
       if (!decodedText.isLowConfidence () && !dxCall.contains ('<') && !dxCall.contains ("...")
           && entity.entity_name.size ())
         {
+          auto words = decodedText.messageWords ();
+          // messageWords: [0] mensaje completo, [1] respuesta doble DXpedition, [2] primera palabra
+          QString to_call = words.size () > 2 ? words[2].section (' ', 0, 0) : QString {};
           Q_EMIT station_decoded (dxCall, dxGrid, decodedText.snr (), currentBand, CQcall,
-                                  entity.entity_name, flag, entity.latitude, -entity.longtitude);
+                                  entity.entity_name, flag, entity.latitude, -entity.longtitude,
+                                  to_call, decodedText.string ());
         }
       if (flag.size ())
         {
