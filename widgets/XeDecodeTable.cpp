@@ -82,7 +82,14 @@ namespace
       auto kind = index.data (KindRole).toString ();
       if (kind == "sep" || (index.column () != ColSnr && index.column () != ColMsg))
         {
-          QStyledItemDelegate::paint (p, option, index);
+          // Selección con el mismo azul oscuro en todas las celdas (macOS pinta su azul chillón)
+          QStyleOptionViewItem o {option};
+          if (o.state & QStyle::State_Selected)
+            {
+              p->fillRect (o.rect, QColor {0x1d, 0x2a, 0x3a});
+              o.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
+            }
+          QStyledItemDelegate::paint (p, o, index);
           return;
         }
       p->save ();
@@ -169,18 +176,31 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
   auto * h = table_->horizontalHeader ();
   h->setHighlightSections (false);
   h->setDefaultAlignment (Qt::AlignLeft | Qt::AlignVCenter);
-  int widths[] = {70, 96, 46, 54, 150, 0, 120, 92};
+  // Mensaje se estira; Distancia queda fija a la derecha; el resto se puede ajustar a mano
+  // sin empujar columnas fuera de la vista (nunca hay scroll horizontal).
+  int widths[] = {72, 100, 58, 58, 150, 0, 170, 104};
+  h->setStretchLastSection (false);
+  h->setMinimumSectionSize (44);
+  h->setSectionsMovable (false);
   for (int c = 0; c < ColCount; ++c)
     {
       if (c == ColMsg) h->setSectionResizeMode (c, QHeaderView::Stretch);
+      else if (c == ColKm || c == ColUtc) {h->setSectionResizeMode (c, QHeaderView::Fixed); table_->setColumnWidth (c, widths[c]);}
       else {h->setSectionResizeMode (c, QHeaderView::Interactive); table_->setColumnWidth (c, widths[c]);}
     }
+  table_->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
+  table_->setTextElideMode (Qt::ElideRight);
+  // Doble clic en el encabezado: regresa las columnas a su tamaño normal
+  connect (h, &QHeaderView::sectionDoubleClicked, this, [this, widths] (int) {
+      for (int c = 0; c < ColCount; ++c) if (c != ColMsg) table_->setColumnWidth (c, widths[c]);
+    });
+  h->setToolTip (tr ("Arrastra el borde para ajustar una columna · doble clic para restablecer"));
   QFont mono = QFontDatabase::systemFont (QFontDatabase::FixedFont);
   mono.setPixelSize (13);
   table_->setFont (mono);
   table_->setStyleSheet (
     "QTableWidget{background:#11161d;border:none;color:#e6edf3;font-family:Menlo;font-size:13px;selection-background-color:#1d2a3a;outline:0;}"
-    "QTableWidget::item{border-bottom:1px solid #161c24;padding-left:8px;}"
+    "QTableWidget::item{border-bottom:1px solid #161c24;padding-left:8px;padding-right:12px;}"
     "QHeaderView::section{background:#11161d;color:#6e7c8c;border:none;border-top:1px solid #1c232d;"
     "border-bottom:1px solid #1c232d;padding:6px 8px;font-size:12px;}"
     "QScrollBar:vertical{background:#11161d;width:10px;margin:0;}"
