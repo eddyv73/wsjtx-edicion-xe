@@ -557,6 +557,8 @@ private:
   QPushButton * m_xeMsgRows[6] {};
   QLabel * m_xeTxInfo {nullptr};
   QLabel * m_xeDxLabel {nullptr};
+  QLabel * m_xeTxBanner {nullptr};
+  bool m_xeArmed {false};
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;
   QScopedPointer<QSYMonitor> m_qsymonitorWidget;

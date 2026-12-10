@@ -152,6 +152,18 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
 {
   auto cursor = textCursor ();
   cursor.movePosition (location);
+  // Edición XE: los resaltados de colores chillones (rosa, amarillo, gris claro) se
+  // pasan a fondos oscuros del mismo tono con texto claro, para que se lean
+  if (bg.isValid () && bg != QColor {0x1b, 0x4a, 0x35})
+    {
+      int h = bg.hslHue (), sat = bg.hslSaturation ();
+      bg = sat < 30 ? QColor {0x1a, 0x20, 0x29} : QColor::fromHsl (h < 0 ? 0 : h, qMin (sat, 150), 42);
+      fg = sat < 30 ? QColor {0x8b, 0x98, 0xa8} : QColor {0xe6, 0xed, 0xf3};
+    }
+  else if (fg.isValid () && fg.lightness () < 90)
+    {
+      fg = QColor {0xe6, 0xed, 0xf3};
+    }
   auto block_format = cursor.blockFormat ();
   auto format = cursor.blockCharFormat ();
   format.setFont (char_font_);

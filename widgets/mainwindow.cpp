@@ -4862,7 +4862,12 @@ void MainWindow::setup_xe_look ()
     }
   m_xeTxInfo = new QLabel;
   m_xeTxInfo->setStyleSheet ("color:#8b98a8;font-size:12px;");
+  m_xeTxBanner = new QLabel;
+  m_xeTxBanner->setAlignment (Qt::AlignCenter);
+  m_xeTxBanner->setMinimumHeight (46);
+  m_xeTxBanner->setWordWrap (true);
   tx_card_box->addWidget (tx_title);
+  tx_card_box->addWidget (m_xeTxBanner);
   tx_card_box->addWidget (m_xeDxLabel);
   tx_card_box->addLayout (grid);
   tx_card_box->addWidget (m_xeTxInfo);
@@ -4987,6 +4992,7 @@ void MainWindow::setup_xe_look ()
 // azul (Tx activado) y rojo mientras sale señal (propiedad xe="onair").
 void MainWindow::xe_style_auto_button (QString const& mode)
 {
+  m_xeArmed = mode == "armed";
   if (m_xeButtonBase.isEmpty ()) return;   // antes de setup_xe_look
   QString look;
   if (mode == "on")
@@ -5041,6 +5047,37 @@ void MainWindow::refresh_xe_look ()
       auto dx = ui->dxCallEntry->text ().trimmed ();
       m_xeDxLabel->setText (dx.isEmpty () ? tr ("Sin estación seleccionada") :
                             tr ("Con: %1 %2").arg (dx, ui->dxGridEntry->text ().trimmed ()));
+    }
+
+  // Letrero grande: ¿va a transmitir o no?
+  if (m_xeTxBanner)
+    {
+      QString text, look;
+      auto dx = ui->dxCallEntry->text ().trimmed ();
+      if (m_transmitting)
+        {
+          text = m_tune ? tr ("● AL AIRE · tono de afinación") : tr ("● AL AIRE · transmitiendo");
+          look = QString {"background:%1;color:#ffffff;border:2px solid #ff6b7a;"}.arg ((QDateTime::currentMSecsSinceEpoch () / 500) % 2 ? "#e5384b" : "#b3202f");
+        }
+      else if (m_auto)
+        {
+          text = tr ("ARMADO · va a transmitir en %1 s").arg (to_tx);
+          look = "background:#142337;color:#8cc4ff;border:2px solid #4aa3ff;";
+        }
+      else if (m_xeArmed)
+        {
+          text = dx.size () ? tr ("EN ESPERA · transmite solo si %1 te contesta").arg (dx)
+                            : tr ("EN ESPERA · transmite solo si te contestan");
+          look = "background:#3a2e14;color:#ffb547;border:2px solid #8a6424;";
+        }
+      else
+        {
+          text = tr ("NO ARMADO · no transmite");
+          look = "background:#1a2029;color:#8b98a8;border:1px solid #2a3441;";
+        }
+      if (m_xeTxBanner->text () != text) m_xeTxBanner->setText (text);
+      auto css = "QLabel{border-radius:10px;font-size:15px;font-weight:800;padding:6px;" + look + "}";
+      if (m_xeTxBanner->styleSheet () != css) m_xeTxBanner->setStyleSheet (css);
     }
 
   QString buttons = m_transmitting ? "onair" : "";
