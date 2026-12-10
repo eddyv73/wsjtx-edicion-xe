@@ -75,7 +75,7 @@ XeHeader::XeHeader (QWidget * parent)
   big.setPixelSize (30);
   big.setWeight (QFont::DemiBold);
   freq_->setFont (big);
-  freq_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;}");
+  freq_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;font-family:Menlo;font-size:30px;font-weight:600;}");
   freq_->setMinimumWidth (QFontMetrics {big}.horizontalAdvance ("00.000.000") + 6);
   freq_->setTextFormat (Qt::RichText);
   freq_box->addWidget (freq_caption);
@@ -112,7 +112,7 @@ XeHeader::XeHeader (QWidget * parent)
   QFont clock_font {mono};
   clock_font.setPixelSize (24);
   clock_->setFont (clock_font);
-  clock_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;}");
+  clock_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;font-family:Menlo;font-size:24px;}");
   clock_->setMinimumWidth (QFontMetrics {clock_font}.horizontalAdvance ("00:00:00") + 4);
   clock_box->addWidget (clock_caption);
   clock_box->addWidget (clock_);
@@ -120,6 +120,7 @@ XeHeader::XeHeader (QWidget * parent)
   state_->setMinimumWidth (160);
   for (auto * chip : {band_, mode_, txhz_}) chip->setSizePolicy (QSizePolicy::Fixed, QSizePolicy::Fixed);
   cycle_caption_->setMinimumWidth (40);
+  cycle_caption_->setSizePolicy (QSizePolicy::Ignored, QSizePolicy::Preferred);
   state_->setAlignment (Qt::AlignCenter);
   state_->setFixedHeight (44);
 

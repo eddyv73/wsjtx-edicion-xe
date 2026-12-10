@@ -109,6 +109,8 @@ class DecodedText;
 class Cloudlog;
 
 class XeHeader;
+class XeDecodeTable;
+class QDockWidget;
 class MainWindow
   : public MultiGeometryWidget<3, QMainWindow>
 {
@@ -546,6 +548,14 @@ private:
   QTimer * m_xeTimer {nullptr};
   QString m_xeButtonState;
   QString m_xeButtonBase;
+  XeDecodeTable * m_xeTable {nullptr};
+  QDockWidget * m_xeTxDock {nullptr};
+  QDockWidget * m_xeMapDock {nullptr};
+  QDockWidget * m_xeWfDock {nullptr};
+  QDockWidget * m_xeClassicDock {nullptr};
+  QPushButton * m_xeMsgRows[6] {};
+  QLabel * m_xeTxInfo {nullptr};
+  QLabel * m_xeDxLabel {nullptr};
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;
   QScopedPointer<QSYMonitor> m_qsymonitorWidget;

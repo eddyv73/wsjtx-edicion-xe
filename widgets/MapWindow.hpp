@@ -56,6 +56,9 @@ public:
                    float cty_lat, float cty_lon_east,
                    QString const& to_call, QString const& raw_line);
 
+  // ¿Ya se había oído este país antes? (lo usa la tabla de decodificaciones)
+  bool is_known_country (QString const& country);
+
   // Pide a WSJT-X contestarle a esta decodificación (igual que el doble clic)
   Q_SIGNAL void reply_requested (QString const& raw_line) const;
   Q_SIGNAL void closed () const;

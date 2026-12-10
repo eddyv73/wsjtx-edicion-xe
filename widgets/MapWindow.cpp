@@ -1242,6 +1242,12 @@ void MapWindow::psk_reply_finished (QNetworkReply * reply)
 }
 
 // Países que ya habíamos oído: archivo propio; la primera vez se arma con ALL.TXT
+bool MapWindow::is_known_country (QString const& country)
+{
+  load_known_countries ();
+  return !known_loaded_ || known_countries_.contains (country);
+}
+
 void MapWindow::load_known_countries ()
 {
   if (known_loaded_ || !country_of_) return;

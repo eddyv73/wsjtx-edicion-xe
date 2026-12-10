@@ -11,6 +11,10 @@
 #include <QStyle>
 #include <QTimer>
 #include "XeHeader.hpp"
+#include "XeDecodeTable.hpp"
+#include <QDockWidget>
+#include <QFontDatabase>
+#include <QGridLayout>
 #include <limits>
 #include <functional>
 #include <fstream>
@@ -1422,6 +1426,7 @@ MainWindow::~MainWindow()
 //-------------------------------------------------------- writeSettings()
 void MainWindow::writeSettings()
 {
+  if (m_xeTxDock) m_settings->setValue ("XE/DockState", saveState (1));   // Edición XE
   m_settings->beginGroup("MainWindow");
   if (ui->actionSWL_Mode->isChecked ())
     {
@@ -4632,6 +4637,7 @@ void MainWindow::on_actionLocal_User_Guide_triggered()
 void MainWindow::on_actionWide_Waterfall_triggered()      //Display Waterfalls
 {
   m_wideGraph->showNormal();
+  if (m_xeWfDock) {m_xeWfDock->show (); m_xeWfDock->raise ();}
 }
 
 void MainWindow::on_actionEcho_Graph_triggered()
@@ -4774,21 +4780,188 @@ void MainWindow::trim_view (bool checked)
 // con estados claros: verde escuchando, azul listo para transmitir, rojo al aire.
 void MainWindow::setup_xe_look ()
 {
+  // ---- Todo en una sola ventana: cabecera + tabla al centro, y paneles acoplables
+  // (Transmisión, Mapa, Cascada, Controles clásicos) que se pueden desacoplar y
+  // volver a acoplar (doble clic en su título). El acomodo se recuerda.
+  setDockNestingEnabled (true);
+  setDockOptions (QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks);
+  setStyleSheet ("QMainWindow{background:#0d1117;}"
+                 "QMainWindow::separator{background:#0d1117;width:8px;height:8px;}"
+                 "QDockWidget{color:#c9d3de;font-weight:600;}"
+                 "QDockWidget::title{background:#11161d;padding:7px 12px;border:1px solid #1c232d;"
+                 "border-top-left-radius:10px;border-top-right-radius:10px;}");
+
   m_xeHeader = new XeHeader {ui->centralWidget};
   ui->verticalLayout_6->insertWidget (0, m_xeHeader);
+  ui->verticalLayout_6->setContentsMargins (12, 12, 12, 8);
+  ui->verticalLayout_6->setSpacing (12);
 
-  QString const base {"QPushButton{font-weight:600;border-radius:8px;padding:5px 14px;min-width:5em;"
+  // Tabla de decodificaciones al centro
+  m_xeTable = new XeDecodeTable {ui->centralWidget};
+  m_xeTable->set_home (m_config.my_grid ());
+  m_xeTable->set_my_call (m_config.my_callsign ());
+  ui->verticalLayout_6->insertWidget (1, m_xeTable, 1);
+  connect (m_xeTable, &XeDecodeTable::reply_requested, this, &MainWindow::reply_from_live_map);
+  connect (ui->decodedTextBrowser, &DisplayText::station_decoded, m_xeTable, &XeDecodeTable::add_decode);
+  connect (ui->decodedTextBrowser, &DisplayText::erased, m_xeTable, &XeDecodeTable::clear_rows);
+
+  auto make_dock = [this] (QString const& title, QString const& name, QWidget * content) {
+    auto * dock = new QDockWidget {title, this};
+    dock->setObjectName (name);
+    dock->setFeatures (QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
+    dock->setWidget (content);
+    ui->menuView->addAction (dock->toggleViewAction ());
+    return dock;
+  };
+  ui->menuView->addSeparator ();
+
+  // ---- Controles clásicos (todo lo original de WSJT-X), oculto al inicio
+  auto * classic = new QWidget;
+  auto * classic_box = new QVBoxLayout {classic};
+  classic_box->setContentsMargins (8, 8, 8, 8);
+  ui->verticalLayout_6->removeWidget (ui->decodes_splitter);
+  ui->verticalLayout_6->removeWidget (ui->lower_panel_widget);
+  classic_box->addWidget (ui->decodes_splitter, 1);
+  classic_box->addWidget (ui->lower_panel_widget);
+
+  // ---- Panel de transmisión y mensajes
+  QString const card {"background:#11161d;border:1px solid #1c232d;border-radius:14px;"};
+  auto * tx_panel = new QWidget;
+  tx_panel->setObjectName ("xe_tx_panel");
+  tx_panel->setStyleSheet ("#xe_tx_panel{background:#0d1117;} #xe_tx_panel QLabel{background:transparent;}"
+                           "QFrame#xe_card{" + card + "}");
+  auto * tx_box = new QVBoxLayout {tx_panel};
+  tx_box->setContentsMargins (8, 8, 8, 8);
+  tx_box->setSpacing (12);
+
+  auto * tx_card = new QFrame;
+  tx_card->setObjectName ("xe_card");
+  auto * tx_card_box = new QVBoxLayout {tx_card};
+  tx_card_box->setContentsMargins (14, 12, 14, 12);
+  tx_card_box->setSpacing (10);
+  auto * tx_title = new QLabel {tr ("Transmisión")};
+  tx_title->setStyleSheet ("color:#e6edf3;font-size:15px;font-weight:600;");
+  m_xeDxLabel = new QLabel;
+  m_xeDxLabel->setStyleSheet ("color:#8cc4ff;font-size:13px;font-weight:600;");
+  auto * grid = new QGridLayout;
+  grid->setSpacing (8);
+  ui->horizontalLayout_2->removeWidget (ui->monitorButton);
+  ui->horizontalLayout_2->removeWidget (ui->autoButton);
+  ui->horizontalLayout_2->removeWidget (ui->stopTxButton);
+  ui->horizontalLayout_2->removeWidget (ui->tuneButton);
+  ui->horizontalLayout_2->removeWidget (ui->logQSOButton);
+  grid->addWidget (ui->monitorButton, 0, 0);
+  grid->addWidget (ui->autoButton, 0, 1);
+  grid->addWidget (ui->stopTxButton, 1, 0);
+  grid->addWidget (ui->tuneButton, 1, 1);
+  grid->addWidget (ui->logQSOButton, 2, 0, 1, 2);
+  for (auto * b : {ui->monitorButton, ui->autoButton, ui->stopTxButton, ui->tuneButton, ui->logQSOButton})
+    {
+      b->setMinimumHeight (40);
+      b->setSizePolicy (QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+  m_xeTxInfo = new QLabel;
+  m_xeTxInfo->setStyleSheet ("color:#8b98a8;font-size:12px;");
+  tx_card_box->addWidget (tx_title);
+  tx_card_box->addWidget (m_xeDxLabel);
+  tx_card_box->addLayout (grid);
+  tx_card_box->addWidget (m_xeTxInfo);
+
+  auto * msg_card = new QFrame;
+  msg_card->setObjectName ("xe_card");
+  auto * msg_box = new QVBoxLayout {msg_card};
+  msg_box->setContentsMargins (14, 12, 14, 12);
+  msg_box->setSpacing (6);
+  auto * msg_title = new QLabel {tr ("Mensajes")};
+  msg_title->setStyleSheet ("color:#e6edf3;font-size:15px;font-weight:600;");
+  msg_box->addWidget (msg_title);
+  QFont mono = QFontDatabase::systemFont (QFontDatabase::FixedFont);
+  mono.setPixelSize (13);
+  QRadioButton * next_buttons[] = {ui->txrb1, ui->txrb2, ui->txrb3, ui->txrb4, ui->txrb5, ui->txrb6};
+  for (int i = 0; i < 6; ++i)
+    {
+      auto * row = new QPushButton;
+      row->setFont (mono);
+      row->setCursor (Qt::PointingHandCursor);
+      row->setMinimumHeight (32);
+      row->setToolTip (tr ("Clic: que este sea el siguiente mensaje en salir"));
+      auto * rb = next_buttons[i];
+      connect (row, &QPushButton::clicked, [rb] { rb->click (); });
+      m_xeMsgRows[i] = row;
+      msg_box->addWidget (row);
+    }
+  auto * gen = new QPushButton {tr ("Generar mensajes")};
+  gen->setMinimumHeight (34);
+  connect (gen, &QPushButton::clicked, ui->genStdMsgsPushButton, &QPushButton::click);
+  msg_box->addWidget (gen);
+  auto * hint = new QLabel {tr ("El siguiente en salir va resaltado en azul")};
+  hint->setStyleSheet ("color:#6e7c8c;font-size:12px;");
+  msg_box->addWidget (hint);
+
+  auto * classic_toggle = new QPushButton {tr ("Controles clásicos")};
+  classic_toggle->setMinimumHeight (34);
+  tx_box->addWidget (tx_card);
+  tx_box->addWidget (msg_card);
+  tx_box->addStretch ();
+  tx_box->addWidget (classic_toggle);
+
+  QString const base {"QPushButton{font-weight:600;border-radius:8px;padding:5px 14px;"
                       "background:#1a2029;color:#c9d3de;border:1px solid #2a3441;}"
                       "QPushButton:hover{border-color:#4a5563;}"};
+  m_xeButtonBase = base;
   ui->monitorButton->setStyleSheet (base +
     "QPushButton:checked{color:#3fd18b;background:#142c26;border:1px solid #2a8a5f;}");
-  m_xeButtonBase = base;
   xe_style_auto_button (m_auto ? "on" : "");
   ui->stopTxButton->setStyleSheet (base +
     "QPushButton{color:#ff6b7a;background:transparent;border:1px solid #a3343f;}"
     "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:2px solid #ff9aa5;}");
   ui->tuneButton->setStyleSheet (base +
     "QPushButton:checked{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
+  ui->logQSOButton->setStyleSheet (base);
+  gen->setStyleSheet (base);
+  classic_toggle->setStyleSheet (base);
+
+  // ---- Docks
+  m_xeTxDock = make_dock (tr ("Transmisión"), "xe_dock_tx", tx_panel);
+  addDockWidget (Qt::RightDockWidgetArea, m_xeTxDock);
+
+  ensure_live_map ();
+  m_mapWindow->setWindowFlags (Qt::Widget);
+  m_xeMapDock = make_dock (tr ("Mapa en vivo"), "xe_dock_map", m_mapWindow.data ());
+  addDockWidget (Qt::RightDockWidgetArea, m_xeMapDock);
+  splitDockWidget (m_xeTxDock, m_xeMapDock, Qt::Horizontal);
+  connect (m_xeMapDock, &QDockWidget::visibilityChanged, [this] (bool) {
+      ui->actionLive_map->setChecked (m_xeMapDock->isVisible ());
+    });
+
+  m_wideGraph->setWindowFlags (Qt::Widget);
+  m_xeWfDock = make_dock (tr ("Cascada"), "xe_dock_waterfall", m_wideGraph.data ());
+  addDockWidget (Qt::BottomDockWidgetArea, m_xeWfDock);
+  m_wideGraph->show ();
+
+  m_xeClassicDock = make_dock (tr ("Controles clásicos"), "xe_dock_classic", classic);
+  addDockWidget (Qt::BottomDockWidgetArea, m_xeClassicDock);
+  tabifyDockWidget (m_xeWfDock, m_xeClassicDock);
+  m_xeClassicDock->hide ();
+  connect (classic_toggle, &QPushButton::clicked, [this] {
+      m_xeClassicDock->setVisible (!m_xeClassicDock->isVisible ());
+      if (m_xeClassicDock->isVisible ()) m_xeClassicDock->raise ();
+    });
+  m_xeWfDock->raise ();
+
+  auto state = m_settings->value ("XE/DockState").toByteArray ();
+  if (state.size ())
+    {
+      restoreState (state, 1);
+    }
+  else
+    {
+      resizeDocks ({m_xeTxDock, m_xeMapDock}, {340, 560}, Qt::Horizontal);
+      resizeDocks ({m_xeWfDock}, {230}, Qt::Vertical);
+      QTimer::singleShot (0, this, [this] {
+          if (!isMaximized ()) resize (qMax (width (), 1700), qMax (height (), 1000));
+        });
+    }
 
   m_xeTimer = new QTimer {this};
   connect (m_xeTimer, &QTimer::timeout, this, &MainWindow::refresh_xe_look);
@@ -4831,6 +5004,30 @@ void MainWindow::refresh_xe_look ()
 
   m_xeHeader->update_view (m_freqNominal, m_config.bands ()->find (m_freqNominal), m_mode,
                            ui->TxFreqSpinBox->value (), into / period_ms, left, even, state, to_tx);
+
+  QLineEdit * texts[] = {ui->tx1, ui->tx2, ui->tx3, ui->tx4, nullptr, ui->tx6};
+  QRadioButton * next_buttons[] = {ui->txrb1, ui->txrb2, ui->txrb3, ui->txrb4, ui->txrb5, ui->txrb6};
+  for (int i = 0; i < 6; ++i)
+    {
+      if (!m_xeMsgRows[i]) continue;
+      auto text = QString {"Tx%1   %2"}.arg (i + 1).arg (i == 4 ? ui->tx5->currentText () : texts[i]->text ());
+      if (m_xeMsgRows[i]->text () != text) m_xeMsgRows[i]->setText (text);
+      bool next = next_buttons[i]->isChecked ();
+      auto look = next
+        ? QString {"QPushButton{text-align:left;padding:4px 10px;border-radius:8px;background:#142337;color:#e6edf3;border:1px solid #305f99;}"}
+        : QString {"QPushButton{text-align:left;padding:4px 10px;border-radius:8px;background:#0d1117;color:#9aa7b6;border:1px solid #1c232d;}"
+                   "QPushButton:hover{border-color:#2a3441;}"};
+      if (m_xeMsgRows[i]->styleSheet () != look) m_xeMsgRows[i]->setStyleSheet (look);
+    }
+  if (m_xeTxInfo)
+    {
+      m_xeTxInfo->setText (tr ("TX %1 Hz · RX %2 Hz · transmites en periodo %3")
+                           .arg (ui->TxFreqSpinBox->value ()).arg (ui->RxFreqSpinBox->value ())
+                           .arg (m_txFirst ? tr ("par") : tr ("impar")));
+      auto dx = ui->dxCallEntry->text ().trimmed ();
+      m_xeDxLabel->setText (dx.isEmpty () ? tr ("Sin estación seleccionada") :
+                            tr ("Con: %1 %2").arg (dx, ui->dxGridEntry->text ().trimmed ()));
+    }
 
   QString buttons = m_transmitting ? "onair" : "";
   if (buttons != m_xeButtonState)
@@ -4891,12 +5088,13 @@ void MainWindow::on_actionLive_map_toggled (bool checked)
     {
       m_mapWindow->set_home (m_config.my_grid ());
       m_mapWindow->set_my_call (m_config.my_callsign ());
-      m_mapWindow->showNormal ();
-      m_mapWindow->raise ();
+      if (m_xeMapDock) {m_xeMapDock->show (); m_xeMapDock->raise ();}
+      else {m_mapWindow->showNormal (); m_mapWindow->raise ();}
     }
   else
     {
-      m_mapWindow->hide ();
+      if (m_xeMapDock) m_xeMapDock->hide ();
+      else m_mapWindow->hide ();
     }
 }
 
@@ -16892,15 +17090,10 @@ void MainWindow::check_button_color()
       ui->pb10G->setVisible(false);
       ui->pb24G->setVisible(false);
     }
-    if (ui->monitorButton->isChecked()) {
-      if (m_saveAll or m_saveDecoded) {
-        ui->monitorButton->setStyleSheet("QPushButton {background-color: #ffff00; color: #000000; border-style: outset; border-width: 1px; border-radius: 5px; border-color: black; min-width: 5em; padding: 3px;}");
-      } else {
-        ui->monitorButton->setStyleSheet("QPushButton {background-color: #00ff00; color: #000000; border-style: outset; border-width: 1px; border-radius: 5px; border-color: black; min-width: 5em; padding: 3px;}");
-      }
-    } else {
-      ui->monitorButton->setStyleSheet("");
-    }
+    // Edición XE: Monitor verde suave; ámbar si está guardando audio (.wav)
+    ui->monitorButton->setStyleSheet (m_xeButtonBase + ((m_saveAll or m_saveDecoded)
+      ? "QPushButton:checked{color:#ffb547;background:#3a2e14;border:1px solid #8a6424;}"
+      : "QPushButton:checked{color:#3fd18b;background:#142c26;border:1px solid #2a8a5f;}"));
     if (ui->pbBandHopping->isChecked()) {
       keep_last_tx_label = false;
       ui->pbBandHopping->setStyleSheet("QPushButton {background-color: #ff0000; color: #ffffff; border-style: outset; border-width: 1px; border-radius: 5px; border-color: black; min-width: 5em; padding: 3px;}");

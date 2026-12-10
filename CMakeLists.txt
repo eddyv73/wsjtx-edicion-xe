@@ -302,6 +302,7 @@ set (wsjtx_CXXSRCS
   widgets/Flags.cpp
   widgets/MapWindow.cpp
   widgets/XeHeader.cpp
+  widgets/XeDecodeTable.cpp
   widgets/WorldLand.cpp
   Decoder/decodedtext.cpp
   getfile.cpp
