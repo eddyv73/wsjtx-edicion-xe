@@ -13,6 +13,8 @@
 #include "XeHeader.hpp"
 #include "XeDecodeTable.hpp"
 #include <QDockWidget>
+#include <QScreen>
+#include <QGuiApplication>
 #include <QFontDatabase>
 #include <QGridLayout>
 #include <limits>
@@ -4861,7 +4863,7 @@ void MainWindow::setup_xe_look ()
       b->setSizePolicy (QSizePolicy::Expanding, QSizePolicy::Fixed);
     }
   m_xeTxInfo = new QLabel;
-  m_xeTxInfo->setStyleSheet ("color:#8b98a8;font-size:12px;");
+  m_xeTxInfo->setStyleSheet ("color:#aab6c3;font-size:13px;");
   m_xeTxBanner = new QLabel;
   m_xeTxBanner->setAlignment (Qt::AlignCenter);
   m_xeTxBanner->setMinimumHeight (46);
@@ -4913,12 +4915,16 @@ void MainWindow::setup_xe_look ()
       m_xeMsgRows[i] = row;
       msg_box->addWidget (row);
     }
+  m_xeMsgEmpty = new QLabel {tr ("Sin estación seleccionada.\nDale doble clic (o clic derecho → Contestarle) a una estación de la tabla y aquí se arman tus mensajes.")};
+  m_xeMsgEmpty->setWordWrap (true);
+  m_xeMsgEmpty->setStyleSheet ("color:#aab6c3;font-size:13px;background:#0d1117;border:1px dashed #2a3441;border-radius:8px;padding:10px;");
+  msg_box->insertWidget (1, m_xeMsgEmpty);
   auto * gen = new QPushButton {tr ("Generar mensajes")};
   gen->setMinimumHeight (34);
   connect (gen, &QPushButton::clicked, ui->genStdMsgsPushButton, &QPushButton::click);
   msg_box->addWidget (gen);
   auto * hint = new QLabel {tr ("El siguiente en salir va resaltado en azul")};
-  hint->setStyleSheet ("color:#6e7c8c;font-size:12px;");
+  hint->setStyleSheet ("color:#8b98a8;font-size:13px;");
   msg_box->addWidget (hint);
 
   auto * classic_toggle = new QPushButton {tr ("Controles clásicos")};
@@ -5012,6 +5018,8 @@ void MainWindow::setup_xe_look ()
   qso->setStyleSheet ("#xe_qso{background:#11161d;} #xe_qso QLabel{background:transparent;color:#8b98a8;}"
                       "DisplayText{background:#11161d;border:none;}");
   ui->rh_decodes_title_label->setText (tr ("Lo que mandas y lo que te contestan (tu frecuencia RX)"));
+  ui->rh_decodes_title_label->setStyleSheet ("color:#aab6c3;font-size:13px;");
+  m_xeQsoTitle = ui->rh_decodes_title_label;
   m_xeQsoDock = make_dock (tr ("Mi QSO"), "xe_dock_qso", qso);
   addDockWidget (Qt::BottomDockWidgetArea, m_xeQsoDock);
   splitDockWidget (m_xeWfDock, m_xeQsoDock, Qt::Horizontal);
@@ -5042,6 +5050,25 @@ void MainWindow::setup_xe_look ()
           if (!isMaximized ()) resize (qMax (width (), 1700), qMax (height (), 1000));
         });
     }
+
+  // Que la ventana siempre abra completa dentro de la pantalla
+  QTimer::singleShot (400, this, [this] {
+      if (isMaximized () || isFullScreen ()) return;
+      auto * sc = QGuiApplication::screenAt (frameGeometry ().center ());
+      if (!sc) sc = QGuiApplication::primaryScreen ();
+      if (!sc) return;
+      QRect avail = sc->availableGeometry ();
+      QRect f = frameGeometry ();
+      if (avail.contains (f)) return;
+      int extra_w = f.width () - width (), extra_h = f.height () - height ();
+      int w = qMin (width (), avail.width () - extra_w);
+      int h = qMin (height (), avail.height () - extra_h);
+      resize (w, h);
+      f = frameGeometry ();
+      int x = qBound (avail.left (), f.left (), avail.right () - f.width () + 1);
+      int y = qBound (avail.top (), f.top (), avail.bottom () - f.height () + 1);
+      move (x, y);
+    });
 
   m_xeTimer = new QTimer {this};
   connect (m_xeTimer, &QTimer::timeout, this, &MainWindow::refresh_xe_look);
@@ -5091,7 +5118,11 @@ void MainWindow::refresh_xe_look ()
   for (int i = 0; i < 6; ++i)
     {
       if (!m_xeMsgRows[i]) continue;
-      auto text = QString {"Tx%1   %2"}.arg (i + 1).arg (i == 4 ? ui->tx5->currentText () : texts[i]->text ());
+      auto body = (i == 4 ? ui->tx5->currentText () : texts[i]->text ()).trimmed ();
+      // Sin estación seleccionada Tx1–Tx5 están vacíos: se esconden y se muestra una explicación
+      bool show_row = i == 5 || body.size ();
+      if (m_xeMsgRows[i]->isVisibleTo (m_xeMsgRows[i]->parentWidget ()) != show_row) m_xeMsgRows[i]->setVisible (show_row);
+      auto text = QString {"Tx%1   %2"}.arg (i + 1).arg (body);
       if (m_xeMsgRows[i]->text () != text) m_xeMsgRows[i]->setText (text);
       bool next = next_buttons[i]->isChecked ();
       auto look = next
@@ -5099,6 +5130,21 @@ void MainWindow::refresh_xe_look ()
         : QString {"QPushButton{text-align:left;padding:4px 10px;border-radius:8px;background:#0d1117;color:#9aa7b6;border:1px solid #1c232d;}"
                    "QPushButton:hover{border-color:#2a3441;}"};
       if (m_xeMsgRows[i]->styleSheet () != look) m_xeMsgRows[i]->setStyleSheet (look);
+    }
+  if (m_xeMsgEmpty)
+    {
+      bool empty = ui->tx1->text ().trimmed ().isEmpty () && ui->tx2->text ().trimmed ().isEmpty ()
+        && ui->tx3->text ().trimmed ().isEmpty ();
+      if (m_xeMsgEmpty->isVisibleTo (m_xeMsgEmpty->parentWidget ()) != empty) m_xeMsgEmpty->setVisible (empty);
+    }
+  if (m_xeQsoTitle)
+    {
+      bool empty = ui->decodedTextBrowser2->document ()->isEmpty ();
+      auto title = empty ? tr ("Todavía nada. Aquí verás lo que mandas y lo que te contestan cuando hagas un contacto.")
+                         : tr ("Lo que mandas y lo que te contestan (tu frecuencia RX)");
+      auto cur = m_xeQsoTitle->text ();
+      bool ours = cur == tr ("Rx Frequency") || cur.startsWith (tr ("Todavía nada")) || cur.startsWith (tr ("Lo que mandas"));
+      if (ours && cur != title) m_xeQsoTitle->setText (title);
     }
   if (m_xeTxInfo)
     {

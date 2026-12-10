@@ -100,10 +100,10 @@ QMainWindow::separator:vertical {
 /* QToolTip --------------------------------------------------------------- */
 
 QToolTip {
-    background-color: #aee7ff;   /* old value #4aa3ff; had also #aaffff*/
-    border: 1px solid #0d1117;
-    color: #0d1117;
-    padding: 0;   /*remove padding, for fix combo box tooltip*/
+    background-color: #161b22;
+    border: 1px solid #2f3b4a;
+    color: #e6edf3;
+    padding: 6px;
     opacity: 255; /*reducing transparency to read better, old value 230*/
 }
 

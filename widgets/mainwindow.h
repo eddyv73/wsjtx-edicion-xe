@@ -555,6 +555,8 @@ private:
   QDockWidget * m_xeClassicDock {nullptr};
   QDockWidget * m_xeQsoDock {nullptr};
   QPushButton * m_xeMsgRows[6] {};
+  QLabel * m_xeMsgEmpty {nullptr};
+  QLabel * m_xeQsoTitle {nullptr};
   QLabel * m_xeTxInfo {nullptr};
   QLabel * m_xeDxLabel {nullptr};
   QLabel * m_xeTxBanner {nullptr};

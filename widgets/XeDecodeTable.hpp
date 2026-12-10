@@ -45,6 +45,7 @@ private:
   std::function<bool (QString const&)> known_country_;
   QSet<QString> new_this_session_;
   QString last_period_;
+  QString last_sep_;
   int period_count_ {0};
 };
 

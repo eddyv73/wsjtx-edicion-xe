@@ -20,7 +20,7 @@
 
 namespace
 {
-  enum Roles {SnrRole = Qt::UserRole + 1, KindRole, RawRole, NewRole};
+  enum Roles {SnrRole = Qt::UserRole + 1, KindRole, RawRole, NewRole, SuspectRole};
   enum Cols {ColUtc, ColSnr, ColDt, ColHz, ColCall, ColMsg, ColCountry, ColKm, ColCount};
 
   QColor const ink {0xe6, 0xed, 0xf3};
@@ -119,8 +119,15 @@ namespace
           QFontMetrics fm {o.font};
           int text_w = fm.horizontalAdvance (text);
           bool is_new = index.data (NewRole).toBool ();
+          bool suspect = index.data (SuspectRole).toBool ();
+          if (suspect) p->setPen (dim);
           p->drawText (r, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText (text, Qt::ElideRight, r.width ()));
-          if (is_new && r.width () > text_w + 90)
+          if (suspect && r.width () > text_w + 100)
+            {
+              QRect n = r.adjusted (text_w + 10, 0, 0, 0);
+              chip (*p, n, QObject::tr ("⚠ ¿Falsa?"), QColor {0x2a, 0x22, 0x14}, amber);
+            }
+          else if (is_new && r.width () > text_w + 90)
             {
               QRect n = r.adjusted (text_w + 10, 0, 0, 0);
               chip (*p, n, QObject::tr ("País nuevo"), QColor {0x15, 0x2a, 0x45}, blue);
@@ -252,6 +259,7 @@ void XeDecodeTable::clear_rows ()
 {
   table_->setRowCount (0);
   last_period_.clear ();
+  last_sep_.clear ();
 }
 
 void XeDecodeTable::add_separator (QString const& text)
@@ -295,8 +303,13 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
     {
       last_period_ = utc;
       period_count_ = 0;
-      QString hhmmss = utc.size () == 6 ? utc.left (2) + ':' + utc.mid (2, 2) + ':' + utc.mid (4) : utc.left (2) + ':' + utc.mid (2);
-      add_separator (QString {"%1 UTC · %2"}.arg (hhmmss, band));
+    }
+  // Separador solo cuando cambia el minuto o la banda (no en cada ciclo de 15 s)
+  QString sep_key = utc.left (4) + '|' + band;
+  if (sep_key != last_sep_)
+    {
+      last_sep_ = sep_key;
+      add_separator (QString {"%1:%2 UTC · %3"}.arg (utc.left (2), utc.mid (2, 2), band));
     }
   ++period_count_;
   count_->setText (tr ("%1 estaciones este ciclo · doble clic para contestar").arg (period_count_));
@@ -306,12 +319,22 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
   if (my_call_.size () && (first == my_call_ || first.section ('/', 0, 0) == my_call_)) kind = "me";
   else if (is_cq) kind = "cq";
 
+  // ¿Sospechosa? La cuadrícula queda muy lejos del país que dice su indicativo
+  // (típico de una decodificación falsa armada con ruido).
+  bool suspect = false;
+  {
+    double glat, glon;
+    if (grid_to_latlon (grid, glat, glon) && !std::isnan (cty_lat) && !std::isnan (cty_lon_east)
+        && km_between (glat, glon, cty_lat, cty_lon_east) > 4000.)
+      suspect = true;
+  }
   bool is_new = false;
-  if (country.size () && known_country_)
+  if (country.size () && known_country_ && !suspect)
     {
       if (new_this_session_.contains (country)) is_new = true;
       else if (!known_country_ (country)) {new_this_session_ << country; is_new = true;}
     }
+
 
   QString km;
   double lat, lon;
@@ -342,7 +365,10 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
   QFont bold = QFontDatabase::systemFont (QFontDatabase::GeneralFont);
   bold.setPixelSize (13); bold.setBold (true);
   c->setFont (bold);
-  put (ColMsg, msg, ink)->setData (NewRole, is_new);
+  auto * mi = put (ColMsg, msg, ink);
+  mi->setData (NewRole, is_new);
+  mi->setData (SuspectRole, suspect);
+  if (suspect) mi->setToolTip (tr ("Posible decodificación falsa: su cuadrícula queda a más de 4,000 km del país de su indicativo."));
   QFont plain = bold; plain.setBold (false);
   put (ColCountry, country, QColor {0xc9, 0xd3, 0xde})->setFont (plain);
   put (ColKm, km, soft, Qt::AlignRight | Qt::AlignVCenter);

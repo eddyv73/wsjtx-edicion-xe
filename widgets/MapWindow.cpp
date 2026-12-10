@@ -138,6 +138,13 @@ namespace
     return w.size () > 1 ? w[1] : QString {};
   }
 
+  double sphere_km (double la1, double lo1, double la2, double lo2)
+  {
+    double const r = M_PI / 180.;
+    double c = std::sin (la1 * r) * std::sin (la2 * r) + std::cos (la1 * r) * std::cos (la2 * r) * std::cos ((lo2 - lo1) * r);
+    return std::acos (std::max (-1., std::min (1., c))) * 6371.;
+  }
+
   struct Station
   {
     QString call;
@@ -153,6 +160,7 @@ namespace
     bool cq {false};              // ha llamado CQ alguna vez
     bool calling {false};         // su último mensaje fue un CQ
     bool new_country {false};     // fue la primera vez que oímos su país
+    bool suspect {false};         // cuadrícula muy lejos de su país: posible decodificación falsa
     int snr {-30};
     int count {0};
     int cq_count {0};
@@ -249,7 +257,7 @@ public:
       }
     if (!s.approx && (e.approx || s.grid.size () > e.grid.size ()))
       {
-        e.grid = s.grid; e.lat = s.lat; e.lon = s.lon; e.approx = false;
+        e.grid = s.grid; e.lat = s.lat; e.lon = s.lon; e.approx = false; e.suspect = s.suspect;
         place (e);
       }
     update ();
@@ -668,7 +676,13 @@ private:
 
   double scale () const
   {
-    return std::min (width () / bounds_.width (), height () / bounds_.height ()) * .94 * zoom_;
+    double fit = std::min (width () / bounds_.width (), height () / bounds_.height ());
+    // Los mapas planos llenan el panel (recortando un poco las orillas) en lugar de dejar franjas vacías
+    if (mode_ == Cylindrical || mode_ == Conic)
+      fit = std::min (std::max (width () / bounds_.width (), height () / bounds_.height ()), fit * 1.6);
+    else
+      fit *= .94;
+    return fit * zoom_;
   }
   QPointF centre () const { return QPointF {width () / 2., height () / 2.} + pan_; }
   QPointF to_screen (double x, double y) const { return centre () + (QPointF {x, y} - bounds_.center ()) * scale (); }
@@ -786,8 +800,14 @@ private:
             p.drawEllipse (pt, r + 6, r + 6);
           }
 
+        if (st->suspect) col = QColor {120, 130, 142};
         col.setAlphaF (fade);
-        if (st->approx)
+        if (st->suspect)
+          {
+            p.setPen (QPen {col, 1.2, Qt::DashLine});
+            p.setBrush (Qt::NoBrush);
+          }
+        else if (st->approx)
           {
             p.setPen (QPen {col, 1.4});
             p.setBrush (Qt::NoBrush);
@@ -806,7 +826,8 @@ private:
           + (st == hovered_ || st->call == highlight_ ? 1000. : 0.);
         QColor tc {235, 240, 245};
         tc.setAlphaF (std::max (.35, fade));
-        labels << Label {pt + QPointF {r + 3, 4}, (st->flag.size () ? st->flag + ' ' : QString {}) + st->call, prio, tc};
+        if (st->suspect) {tc = QColor {140, 150, 160}; tc.setAlphaF (std::max (.3, fade * .8)); prio -= 200.;}
+        labels << Label {pt + QPointF {r + 3, 4}, (st->suspect ? QString {"⚠ "} : st->flag.size () ? st->flag + ' ' : QString {}) + st->call, prio, tc};
       }
 
     // Etiquetas: primero las importantes, sin encimarse
@@ -849,7 +870,7 @@ private:
     p.setBrush (QColor {"#3b9eff"});
     if (home_visible_) p.drawPath (star);
 
-    p.setPen (QColor {130, 150, 170});
+    p.setPen (QColor {160, 176, 192});
     p.drawText (QPointF {8., height () - 8.},
                 mode_ == Globe
                 ? tr ("Arrastrar: girar el globo · Rueda: zoom · Doble clic: volver a casa · Borde blanco = CQ · ▲ cian = te oyó")
@@ -932,14 +953,17 @@ private:
         QString when = mins < 1 ? tr ("ahora") : tr ("hace %1 min").arg (mins);
         QString pos = st->approx ? tr ("posición aproximada (país)") : st->grid;
         QToolTip::showText (e->globalPos (),
-                            QString {"%1 <b>%2</b> · %3<br>%4 · %5 km · rumbo %6°<br>%7 dB · %8 · %9 vez/veces · %10"}
+                            QString {"%1 <b>%2</b> · %3<br>%4 · %5 km · rumbo %6°<br>%7 dB · %8 · %9 · %10"}
                             .arg (st->flag, st->call.toHtmlEscaped (), st->country.toHtmlEscaped (), pos)
                             .arg (QLocale {}.toString (qRound (st->km)))
                             .arg (qRound (st->az))
                             .arg (st->snr)
                             .arg (st->band)
-                            .arg (st->count)
-                            .arg (when) + (st->calling ? tr ("<br><b>Llamando CQ</b>") : QString {}),
+                            .arg (st->count == 1 ? tr ("1 vez (sin confirmar)") : tr ("%1 veces").arg (st->count))
+                            .arg (when)
+                            + (st->calling ? tr ("<br><b>Llamando CQ</b>") : QString {})
+                            + (st->suspect ? tr ("<br><span style='color:#ffb547'>⚠ Posible decodificación falsa: su cuadrícula queda lejos de %1</span>")
+                               .arg (st->country.toHtmlEscaped ()) : QString {}),
                             this);
       }
     else if (auto h = hearer_at (e->pos ()))
@@ -1082,7 +1106,7 @@ private:
     p.setFont (f);
     QFontMetricsF fm {f};
     double x = 6;
-    p.setPen (QColor {130, 150, 170});
+    p.setPen (QColor {160, 176, 192});
     QString head = tr ("Bandas (15 min):");
     p.drawText (QPointF {x, height () / 2. + fm.ascent () / 2.5}, head);
     x += fm.horizontalAdvance (head) + 10;
@@ -1173,7 +1197,7 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   auto hint = new QLabel {tr ("Están llamando CQ ahorita. ⭐ = buena probabilidad: se oyen fuerte y nadie les contesta. "
                               "Doble clic (o el botón) = contestarle, igual que doble clic en WSJT-X."), side};
   hint->setWordWrap (true);
-  hint->setStyleSheet ("QLabel { color: #9aa7b5; }");
+  hint->setStyleSheet ("QLabel { color: #aab6c3; font-size: 12px; }");
   candidates_->setColumnCount (4);
   candidates_->setHeaderLabels ({tr ("Estación"), tr ("dB"), tr ("km"), tr ("Por qué")});
   candidates_->setRootIsDecorated (false);
@@ -1192,13 +1216,19 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   psk_status_->setStyleSheet ("QLabel { color: #67e8f9; }");
   psk_status_->setWordWrap (true);
 
+  side->setMaximumWidth (300);
+  side_ = side;
   splitter_->addWidget (canvas_);
   splitter_->addWidget (side);
-  splitter_->setStretchFactor (0, 3);
+  splitter_->setStretchFactor (0, 4);
   splitter_->setStretchFactor (1, 1);
+  no_cq_ = new QLabel {this};
+  no_cq_->setStyleSheet ("QLabel { color: #8b98a8; background: #161b22; border: 1px solid #2a3441; border-radius: 9px; padding: 2px 10px; }");
+  no_cq_->hide ();
 
   auto top = new QHBoxLayout;
   top->addWidget (summary_, 1);
+  top->addWidget (no_cq_);
   top->addWidget (cq_only_);
   top->addWidget (heard_by_);
   top->addWidget (alerts_);
@@ -1360,6 +1390,9 @@ void MapWindow::add_decode (QString const& call, QString const& grid, int snr, Q
     {
       s.grid = grid.toUpper ();
       has_grid = true;
+      if (!std::isnan (cty_lat) && !std::isnan (cty_lon_east)
+          && sphere_km (s.lat, s.lon, cty_lat, cty_lon_east) > 4000.)
+        s.suspect = true;
     }
   else if (!std::isnan (cty_lat) && !std::isnan (cty_lon_east))
     {
@@ -1384,7 +1417,9 @@ void MapWindow::add_decode (QString const& call, QString const& grid, int snr, Q
 
   auto const& st = canvas_->add (s, is_cq, raw_line, mod);
   meter_->add (band, call, st.km);
-  check_new_country (call, country, flag, has_grid || st.count >= 2, band);
+  Q_UNUSED (has_grid);
+  // País nuevo: solo cuando la estación se oyó al menos 2 veces y no parece falsa
+  if (!st.suspect) check_new_country (call, country, flag, st.count >= 2, band);
   update_summary ();
 }
 
@@ -1395,6 +1430,7 @@ void MapWindow::update_summary ()
   Station const * far = nullptr;
   for (auto const * s : list)
     {
+      if (s->suspect) continue;               // posibles decodificaciones falsas no cuentan
       if (s->country.size ()) countries << s->country;
       if (!s->approx && (!far || s->km > far->km)) far = s;
     }
@@ -1440,17 +1476,15 @@ void MapWindow::update_candidates ()
           item->setTextAlignment (2, Qt::AlignRight | Qt::AlignVCenter);
           if (c.st->call == selected) item->setSelected (true);
         }
-      if (list.isEmpty ())
-        {
-          auto item = new QTreeWidgetItem {candidates_};
-          item->setText (0, tr ("(nadie llamando CQ ahorita)"));
-          item->setFlags (Qt::NoItemFlags);
-        }
       candidates_->blockSignals (false);
       auto items = candidates_->selectedItems ();
       reply_button_->setEnabled (!items.isEmpty ());
       canvas_->set_highlight (items.isEmpty () ? QString {} : items.first ()->data (0, Qt::UserRole).toString ());
     }
+  // Sin nadie llamando CQ el panel se esconde y deja todo el espacio al mapa
+  side_->setVisible (!list.isEmpty ());
+  no_cq_->setVisible (list.isEmpty ());
+  no_cq_->setText (tr ("🎯 Nadie llamando CQ en %1 ahorita").arg (band_of_ ? band_of_ () : QString {}));
   for (int i = 0; i < list.size (); ++i)
     {
       auto const& c = list[i];

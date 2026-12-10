@@ -95,6 +95,8 @@ private:
   QSplitter * splitter_;
   QTreeWidget * candidates_;
   QPushButton * reply_button_;
+  QWidget * side_ {nullptr};
+  QLabel * no_cq_ {nullptr};
   QLabel * psk_status_;
   QNetworkAccessManager * network_;
   QTimer * psk_timer_;
