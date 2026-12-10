@@ -33,7 +33,12 @@ public:
   // Doble clic en una fila: contestarle (igual que el doble clic de WSJT-X)
   Q_SIGNAL void reply_requested (QString const& raw_line) const;
 
+protected:
+  bool eventFilter (QObject *, QEvent *) override;
+
 private:
+  // Reparte el ancho: Mensaje toma lo que sobra; si se arrastra el borde Mensaje|País, País compensa
+  void fit_columns (int changed = -1);
   void add_separator (QString const& text);
   void trim ();
 
@@ -47,6 +52,7 @@ private:
   QString last_period_;
   QString last_sep_;
   int period_count_ {0};
+  bool fitting_ {false};
 };
 
 #endif

@@ -7,6 +7,8 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QScrollBar>
+#include <QEvent>
+#include <algorithm>
 #include <QStyledItemDelegate>
 #include <QPainter>
 #include <QPainterPath>
@@ -176,23 +178,27 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
   auto * h = table_->horizontalHeader ();
   h->setHighlightSections (false);
   h->setDefaultAlignment (Qt::AlignLeft | Qt::AlignVCenter);
-  // Mensaje se estira; Distancia queda fija a la derecha; el resto se puede ajustar a mano
-  // sin empujar columnas fuera de la vista (nunca hay scroll horizontal).
-  int widths[] = {72, 100, 58, 58, 150, 0, 170, 104};
+  // Todas las columnas se pueden arrastrar (incluido el borde Mensaje|País);
+  // fit_columns () reparte el ancho para que la tabla siempre llene la vista sin salirse.
+  static int const widths[] = {72, 100, 58, 58, 150, 0, 170, 104};
   h->setStretchLastSection (false);
   h->setMinimumSectionSize (44);
   h->setSectionsMovable (false);
   for (int c = 0; c < ColCount; ++c)
     {
-      if (c == ColMsg) h->setSectionResizeMode (c, QHeaderView::Stretch);
-      else if (c == ColKm || c == ColUtc) {h->setSectionResizeMode (c, QHeaderView::Fixed); table_->setColumnWidth (c, widths[c]);}
-      else {h->setSectionResizeMode (c, QHeaderView::Interactive); table_->setColumnWidth (c, widths[c]);}
+      h->setSectionResizeMode (c, QHeaderView::Interactive);
+      if (c != ColMsg) table_->setColumnWidth (c, widths[c]);
     }
-  table_->setHorizontalScrollBarPolicy (Qt::ScrollBarAlwaysOff);
+  table_->setHorizontalScrollBarPolicy (Qt::ScrollBarAsNeeded);
   table_->setTextElideMode (Qt::ElideRight);
+  table_->viewport ()->installEventFilter (this);
+  connect (h, &QHeaderView::sectionResized, this, [this] (int c, int, int) {fit_columns (c);});
   // Doble clic en el encabezado: regresa las columnas a su tamaño normal
-  connect (h, &QHeaderView::sectionDoubleClicked, this, [this, widths] (int) {
+  connect (h, &QHeaderView::sectionDoubleClicked, this, [this] (int) {
+      fitting_ = true;
       for (int c = 0; c < ColCount; ++c) if (c != ColMsg) table_->setColumnWidth (c, widths[c]);
+      fitting_ = false;
+      fit_columns ();
     });
   h->setToolTip (tr ("Arrastra el borde para ajustar una columna · doble clic para restablecer"));
   QFont mono = QFontDatabase::systemFont (QFontDatabase::FixedFont);
@@ -200,7 +206,7 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
   table_->setFont (mono);
   table_->setStyleSheet (
     "QTableWidget{background:#11161d;border:none;color:#e6edf3;font-family:Menlo;font-size:13px;selection-background-color:#1d2a3a;outline:0;}"
-    "QTableWidget::item{border-bottom:1px solid #161c24;padding-left:8px;padding-right:12px;}"
+    "QTableWidget::item{border-bottom:1px solid #161c24;padding-left:6px;padding-right:6px;}"
     "QHeaderView::section{background:#11161d;color:#6e7c8c;border:none;border-top:1px solid #1c232d;"
     "border-bottom:1px solid #1c232d;padding:6px 8px;font-size:12px;}"
     "QScrollBar:vertical{background:#11161d;width:10px;margin:0;}"
@@ -395,4 +401,35 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
   Q_UNUSED (snr);
   trim ();
   if (at_bottom) table_->scrollToBottom ();
+}
+
+bool XeDecodeTable::eventFilter (QObject * o, QEvent * e)
+{
+  if (o == table_->viewport () && e->type () == QEvent::Resize) fit_columns ();
+  return QFrame::eventFilter (o, e);
+}
+
+void XeDecodeTable::fit_columns (int changed)
+{
+  if (fitting_) return;
+  fitting_ = true;
+  int avail = table_->viewport ()->width ();
+  auto others = [this] (int skip1, int skip2) {
+    int w = 0;
+    for (int c = 0; c < ColCount; ++c) if (c != skip1 && c != skip2) w += table_->columnWidth (c);
+    return w;
+  };
+  int const min_msg = 140, min_country = 60;
+  if (changed == ColMsg)
+    {
+      // Arrastraron el borde entre Mensaje y País: País cede o toma ese espacio
+      int country = std::max (min_country, avail - others (ColMsg, ColCountry) - table_->columnWidth (ColMsg));
+      table_->setColumnWidth (ColCountry, country);
+      table_->setColumnWidth (ColMsg, std::max (min_msg, avail - others (ColMsg, -1)));
+    }
+  else
+    {
+      table_->setColumnWidth (ColMsg, std::max (min_msg, avail - others (ColMsg, -1)));
+    }
+  fitting_ = false;
 }
