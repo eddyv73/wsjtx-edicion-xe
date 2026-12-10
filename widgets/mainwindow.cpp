@@ -4868,6 +4868,24 @@ void MainWindow::setup_xe_look ()
   m_xeTxBanner->setWordWrap (true);
   tx_card_box->addWidget (tx_title);
   tx_card_box->addWidget (m_xeTxBanner);
+  // Botón para soltar todo: apaga Enable Tx, corta si está al aire y olvida la estación
+  m_xeDisarm = new QPushButton {tr ("✋  Desarmar (no transmitir)")};
+  m_xeDisarm->setCursor (Qt::PointingHandCursor);
+  m_xeDisarm->setMinimumHeight (34);
+  m_xeDisarm->setToolTip (tr ("Apaga Enable Tx, detiene la transmisión si está saliendo y borra la estación con la que estabas.\n"
+                              "Queda en NO ARMADO: solo escuchas."));
+  m_xeDisarm->setStyleSheet ("QPushButton{background:#1a2029;color:#e6edf3;border:1px solid #4a5666;border-radius:8px;font-size:14px;font-weight:700;}"
+                             "QPushButton:hover{background:#242c37;border-color:#8b98a8;}");
+  connect (m_xeDisarm, &QPushButton::clicked, [this] {
+      if (m_transmitting || m_tune) on_stopTxButton_clicked ();
+      auto_tx_mode (false);
+      m_QSOProgress = CALLING;
+      clearDX ();
+      ui->dxGridEntry->clear ();
+      check_button_color ();
+      refresh_xe_look ();
+    });
+  tx_card_box->addWidget (m_xeDisarm);
   tx_card_box->addWidget (m_xeDxLabel);
   tx_card_box->addLayout (grid);
   tx_card_box->addWidget (m_xeTxInfo);
@@ -5076,6 +5094,7 @@ void MainWindow::refresh_xe_look ()
           look = "background:#1a2029;color:#8b98a8;border:1px solid #2a3441;";
         }
       if (m_xeTxBanner->text () != text) m_xeTxBanner->setText (text);
+      if (m_xeDisarm) m_xeDisarm->setVisible (m_transmitting || m_auto || m_xeArmed);
       auto css = "QLabel{border-radius:10px;font-size:15px;font-weight:800;padding:6px;" + look + "}";
       if (m_xeTxBanner->styleSheet () != css) m_xeTxBanner->setStyleSheet (css);
     }
