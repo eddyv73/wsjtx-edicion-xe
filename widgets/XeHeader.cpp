@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QLabel>
+#include <QFontMetrics>
 #include <QPainter>
 #include <QPainterPath>
 #include <QLinearGradient>
@@ -70,8 +71,12 @@ XeHeader::XeHeader (QWidget * parent)
   freq_box->setSpacing (0);
   auto * freq_caption = new QLabel {tr ("Frecuencia"), this};
   freq_caption->setStyleSheet (small_style);
-  freq_->setFont (mono);
-  freq_->setStyleSheet ("QLabel{color:#e6edf3;font-size:32px;font-weight:600;background:transparent;}");
+  QFont big {mono};
+  big.setPixelSize (30);
+  big.setWeight (QFont::DemiBold);
+  freq_->setFont (big);
+  freq_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;}");
+  freq_->setMinimumWidth (QFontMetrics {big}.horizontalAdvance ("00.000.000") + 6);
   freq_->setTextFormat (Qt::RichText);
   freq_box->addWidget (freq_caption);
   freq_box->addWidget (freq_);
@@ -104,12 +109,17 @@ XeHeader::XeHeader (QWidget * parent)
   auto * clock_caption = new QLabel {"UTC", this};
   clock_caption->setStyleSheet (small_style);
   clock_caption->setAlignment (Qt::AlignRight);
-  clock_->setFont (mono);
-  clock_->setStyleSheet ("QLabel{color:#e6edf3;font-size:26px;font-weight:500;background:transparent;}");
+  QFont clock_font {mono};
+  clock_font.setPixelSize (24);
+  clock_->setFont (clock_font);
+  clock_->setStyleSheet ("QLabel{color:#e6edf3;background:transparent;}");
+  clock_->setMinimumWidth (QFontMetrics {clock_font}.horizontalAdvance ("00:00:00") + 4);
   clock_box->addWidget (clock_caption);
   clock_box->addWidget (clock_);
 
-  state_->setMinimumWidth (170);
+  state_->setMinimumWidth (160);
+  for (auto * chip : {band_, mode_, txhz_}) chip->setSizePolicy (QSizePolicy::Fixed, QSizePolicy::Fixed);
+  cycle_caption_->setMinimumWidth (40);
   state_->setAlignment (Qt::AlignCenter);
   state_->setFixedHeight (44);
 
@@ -134,6 +144,13 @@ void XeHeader::update_view (quint64 frequency_hz, QString const& band, QString c
   band_->setVisible (!band.isEmpty ());
   mode_->setText (mode);
   txhz_->setText (tr ("TX %1 Hz").arg (tx_audio_hz));
+  for (auto * chip : {band_, mode_, txhz_})   // que los chips nunca se recorten
+    {
+      QFont f = chip->font ();
+      f.setPixelSize (13);
+      f.setWeight (QFont::DemiBold);
+      chip->setFixedWidth (QFontMetrics {f}.horizontalAdvance (chip->text ()) + 30);
+    }
   clock_->setText (QDateTime::currentDateTimeUtc ().toString ("hh:mm:ss"));
   cycle_left_->setText (tr ("faltan %1 s").arg (seconds_left));
 
