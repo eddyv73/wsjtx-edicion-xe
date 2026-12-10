@@ -559,6 +559,7 @@ private:
   QLabel * m_xeDxLabel {nullptr};
   QLabel * m_xeTxBanner {nullptr};
   QPushButton * m_xeDisarm {nullptr};
+  QList<QPushButton *> m_xeBandButtons;
   bool m_xeArmed {false};
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;

@@ -4923,6 +4923,49 @@ void MainWindow::setup_xe_look ()
 
   auto * classic_toggle = new QPushButton {tr ("Controles clásicos")};
   classic_toggle->setMinimumHeight (34);
+  // Tarjeta de bandas: un botón por banda; el clic hace lo mismo que elegirla en la lista clásica
+  auto * band_card = new QFrame;
+  band_card->setObjectName ("xe_card");
+  auto * band_box = new QVBoxLayout {band_card};
+  band_box->setContentsMargins (14, 12, 14, 12);
+  band_box->setSpacing (8);
+  auto * band_title = new QLabel {tr ("Banda")};
+  band_title->setStyleSheet ("color:#e6edf3;font-size:15px;font-weight:700;");
+  band_box->addWidget (band_title);
+  auto * band_grid = new QGridLayout;
+  band_grid->setSpacing (6);
+  QStringList const bands {"160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m"};
+  for (int i = 0; i < bands.size (); ++i)
+    {
+      auto * b = new QPushButton {bands[i]};
+      b->setCursor (Qt::PointingHandCursor);
+      b->setMinimumHeight (30);
+      b->setProperty ("xe_band", bands[i]);
+      QString const name {bands[i]};
+      connect (b, &QPushButton::clicked, [this, name] {
+          if (m_transmitting) return;                 // no cambiar de banda al aire
+          auto * model = ui->bandComboBox->model ();
+          for (int row = 0; row < model->rowCount (); ++row)
+            {
+              auto const& frequencies = m_config.frequencies ();
+              auto src = frequencies->mapToSource (frequencies->index (row, FrequencyList_v2_101::frequency_column));
+              if (!src.isValid ()) continue;
+              auto f = frequencies->frequency_list ()[src.row ()].frequency_;
+              if (m_config.bands ()->find (f) == name)
+                {
+                  ui->bandComboBox->setCurrentIndex (row);
+                  on_bandComboBox_activated (row);
+                  break;
+                }
+            }
+          refresh_xe_look ();
+        });
+      band_grid->addWidget (b, i / 4, i % 4);
+      m_xeBandButtons << b;
+    }
+  band_box->addLayout (band_grid);
+
+  tx_box->addWidget (band_card);
   tx_box->addWidget (tx_card);
   tx_box->addWidget (msg_card);
   tx_box->addStretch ();
@@ -5065,6 +5108,29 @@ void MainWindow::refresh_xe_look ()
       auto dx = ui->dxCallEntry->text ().trimmed ();
       m_xeDxLabel->setText (dx.isEmpty () ? tr ("Sin estación seleccionada") :
                             tr ("Con: %1 %2").arg (dx, ui->dxGridEntry->text ().trimmed ()));
+    }
+
+  // Botones de banda: resaltar la actual y apagar las que no tienen frecuencia para este modo
+  if (!m_xeBandButtons.isEmpty ())
+    {
+      auto current = m_config.bands ()->find (m_freqNominal);
+      QSet<QString> available;
+      auto const& frequencies = m_config.frequencies ();
+      for (int row = 0; row < ui->bandComboBox->model ()->rowCount (); ++row)
+        {
+          auto src = frequencies->mapToSource (frequencies->index (row, FrequencyList_v2_101::frequency_column));
+          if (src.isValid ()) available << m_config.bands ()->find (frequencies->frequency_list ()[src.row ()].frequency_);
+        }
+      for (auto * b : m_xeBandButtons)
+        {
+          auto name = b->property ("xe_band").toString ();
+          bool on = name == current, ok = available.contains (name);
+          auto css = on ? QString {"QPushButton{background:#1d3a5f;color:#e6edf3;border:1px solid #4aa3ff;border-radius:8px;font-weight:700;}"}
+                        : QString {"QPushButton{background:#1a2029;color:%1;border:1px solid #2a3441;border-radius:8px;}"
+                                   "QPushButton:hover{border-color:#4aa3ff;}"}.arg (ok ? "#c9d4e0" : "#3d4856");
+          if (b->styleSheet () != css) b->setStyleSheet (css);
+          b->setEnabled (ok && !m_transmitting);
+        }
     }
 
   // Letrero grande: ¿va a transmitir o no?
