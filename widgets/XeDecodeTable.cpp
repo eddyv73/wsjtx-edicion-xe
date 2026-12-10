@@ -12,6 +12,11 @@
 #include <QPainterPath>
 #include <QRegularExpression>
 #include <QFontDatabase>
+#include <QMenu>
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QDesktopServices>
+#include <QUrl>
 
 namespace
 {
@@ -185,7 +190,46 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
       auto raw = table_->item (row, ColUtc) ? table_->item (row, ColUtc)->data (RawRole).toString () : QString {};
       if (raw.size ()) Q_EMIT reply_requested (raw);
     });
-  count_->setText (tr ("Doble clic en una fila para contestarle"));
+  // Clic derecho: menú con acciones sobre la estación de esa fila
+  table_->setContextMenuPolicy (Qt::CustomContextMenu);
+  connect (table_, &QWidget::customContextMenuRequested, [this] (QPoint const& pos) {
+      int row = table_->rowAt (pos.y ());
+      auto * first = row >= 0 ? table_->item (row, ColUtc) : nullptr;
+      if (!first) return;
+      auto raw = first->data (RawRole).toString ();
+      if (raw.isEmpty ()) return;                    // fila separadora
+      table_->selectRow (row);
+      auto call = table_->item (row, ColCall) ? table_->item (row, ColCall)->text ().trimmed () : QString {};
+      call = call.section (' ', -1);                 // quita la bandera
+      auto msg = table_->item (row, ColMsg) ? table_->item (row, ColMsg)->text ().trimmed () : QString {};
+      bool cq = first->data (KindRole).toString () == "cq";
+
+      QMenu menu {this};
+      menu.setStyleSheet ("QMenu{background:#161b22;color:#e6edf3;border:1px solid #2a3441;padding:6px;}"
+                          "QMenu::item{padding:7px 22px;border-radius:6px;}"
+                          "QMenu::item:selected{background:#1d3a5f;}"
+                          "QMenu::item:disabled{color:#5c6876;}"
+                          "QMenu::separator{height:1px;background:#2a3441;margin:5px 8px;}");
+      auto * title = menu.addAction (call.size () ? call : tr ("Estación"));
+      title->setEnabled (false);
+      menu.addSeparator ();
+      auto * reply = menu.addAction (cq ? tr ("📞  Contestarle (saludar)") : tr ("📞  Llamarle"));
+      reply->setToolTip (tr ("Igual que doble clic: arma los mensajes para esta estación."));
+      menu.addSeparator ();
+      auto * copy_call = menu.addAction (tr ("📋  Copiar indicativo"));
+      auto * copy_msg = menu.addAction (tr ("📋  Copiar mensaje"));
+      auto * qrz = menu.addAction (tr ("🔎  Buscar en QRZ.com"));
+      copy_call->setEnabled (call.size ());
+      qrz->setEnabled (call.size ());
+
+      auto * chosen = menu.exec (table_->viewport ()->mapToGlobal (pos));
+      if (chosen == reply) Q_EMIT reply_requested (raw);
+      else if (chosen == copy_call) QGuiApplication::clipboard ()->setText (call);
+      else if (chosen == copy_msg) QGuiApplication::clipboard ()->setText (msg);
+      else if (chosen == qrz) QDesktopServices::openUrl (QUrl {"https://www.qrz.com/db/" + call});
+    });
+
+  count_->setText (tr ("Doble clic en una fila para contestarle · clic derecho para más opciones"));
 }
 
 void XeDecodeTable::set_home (QString const& grid)
