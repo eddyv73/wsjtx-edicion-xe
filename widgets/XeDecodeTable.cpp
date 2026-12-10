@@ -180,7 +180,8 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
   h->setDefaultAlignment (Qt::AlignLeft | Qt::AlignVCenter);
   // Todas las columnas se pueden arrastrar (incluido el borde Mensaje|País);
   // fit_columns () reparte el ancho para que la tabla siempre llene la vista sin salirse.
-  static int const widths[] = {72, 100, 58, 58, 150, 0, 170, 104};
+  static int const widths[] = {80, 100, 56, 56, 150, 0, 150, 96};
+  if (auto * hk = table_->horizontalHeaderItem (ColKm)) hk->setTextAlignment (Qt::AlignRight | Qt::AlignVCenter);
   h->setStretchLastSection (false);
   h->setMinimumSectionSize (44);
   h->setSectionsMovable (false);
@@ -363,13 +364,15 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
 
 
   QString km;
+  bool km_approx = false;
   double lat, lon;
   if (have_home_)
     {
-      if (!grid_to_latlon (grid, lat, lon)) {lat = cty_lat; lon = cty_lon_east;}
-      if (grid.size () || country.size ())
-        km = QLocale {QLocale::English}.toString (qRound (km_between (home_lat_, home_lon_, lat, lon))) + " km";
+      if (!grid_to_latlon (grid, lat, lon)) {lat = cty_lat; lon = cty_lon_east; km_approx = true;}
+      if ((!km_approx || country.size ()) && !std::isnan (lat) && !std::isnan (lon))
+        km = (km_approx ? "~" : "") + QLocale {QLocale::English}.toString (qRound (km_between (home_lat_, home_lon_, lat, lon))) + " km";
     }
+  QString utc_show = utc.size () == 6 ? utc.left (2) + ':' + utc.mid (2, 2) + ':' + utc.mid (4, 2) : utc;
 
   int row = table_->rowCount ();
   table_->insertRow (row);
@@ -383,7 +386,7 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
     table_->setItem (row, col, it);
     return it;
   };
-  put (ColUtc, utc, dim)->setData (RawRole, raw_line);
+  put (ColUtc, utc_show, dim)->setData (RawRole, raw_line);
   put (ColSnr, QString {}, snr_colour (snr))->setData (SnrRole, snr);
   put (ColDt, m.captured (3), dim);
   put (ColHz, m.captured (4), soft);
@@ -397,7 +400,9 @@ void XeDecodeTable::add_decode (QString const& call, QString const& grid, int sn
   if (suspect) mi->setToolTip (tr ("Posible decodificación falsa: su cuadrícula queda a más de 4,000 km del país de su indicativo."));
   QFont plain = bold; plain.setBold (false);
   put (ColCountry, country, QColor {0xc9, 0xd3, 0xde})->setFont (plain);
-  put (ColKm, km, soft, Qt::AlignRight | Qt::AlignVCenter);
+  auto * ki = put (ColKm, km, km_approx ? dim : soft, Qt::AlignRight | Qt::AlignVCenter);
+  if (km_approx && km.size ())
+    ki->setToolTip (tr ("Aproximada: esta estación no mandó su cuadrícula, se usa el centro de su país."));
   Q_UNUSED (snr);
   trim ();
   if (at_bottom) table_->scrollToBottom ();

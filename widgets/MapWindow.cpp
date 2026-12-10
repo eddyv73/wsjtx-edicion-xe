@@ -1204,9 +1204,9 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   candidates_->setAllColumnsShowFocus (true);
   candidates_->setUniformRowHeights (true);
   candidates_->header ()->setStretchLastSection (true);
-  candidates_->setColumnWidth (0, 140);
-  candidates_->setColumnWidth (1, 40);
-  candidates_->setColumnWidth (2, 60);
+  candidates_->setColumnWidth (0, 124);
+  candidates_->setColumnWidth (1, 34);
+  candidates_->setColumnWidth (2, 52);
   reply_button_->setEnabled (false);
   side_layout->addWidget (title);
   side_layout->addWidget (hint);
@@ -1216,7 +1216,7 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   psk_status_->setStyleSheet ("QLabel { color: #67e8f9; }");
   psk_status_->setWordWrap (true);
 
-  side->setMaximumWidth (300);
+  side->setMaximumWidth (360);
   side_ = side;
   splitter_->addWidget (canvas_);
   splitter_->addWidget (side);
@@ -1493,6 +1493,7 @@ void MapWindow::update_candidates ()
       item->setText (1, QString::number (c.st->snr));
       item->setText (2, QLocale {}.toString (qRound (c.st->km)));
       item->setText (3, c.why.join (" · "));
+      item->setToolTip (3, c.why.join (" · "));
       item->setToolTip (0, c.st->country);
       item->setToolTip (3, c.why.join (" · "));
       QColor fg = c.busy ? QColor {"#6b7280"} : QColor {"#e8edf3"};
