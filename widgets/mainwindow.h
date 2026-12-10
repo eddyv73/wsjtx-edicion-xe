@@ -382,6 +382,7 @@ private slots:
   void ensure_live_map ();                          // Edición XE
   void setup_xe_look ();                            // Edición XE: cabecera y botones
   void refresh_xe_look ();
+  void xe_style_auto_button (QString const& mode);
   void reply_from_live_map (QString const& line);   // Edición XE
   void on_actionQSYMessage_Creator_triggered();
   void on_actionQSY_Monitor_triggered();
@@ -544,6 +545,7 @@ private:
   XeHeader * m_xeHeader {nullptr};           // Edición XE
   QTimer * m_xeTimer {nullptr};
   QString m_xeButtonState;
+  QString m_xeButtonBase;
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;
   QScopedPointer<QSYMonitor> m_qsymonitorWidget;

@@ -152,12 +152,12 @@ void XeHeader::update_view (quint64 frequency_hz, QString const& band, QString c
       break;
     case State::Ready:
       bar_->set (cycle_fraction, {0x1f, 0x5f, 0xbf}, {0x4a, 0xa3, 0xff});
-      pill = "QLabel{border-radius:12px;font-size:15px;font-weight:700;color:#8cc4ff;background:rgba(74,163,255,0.12);border:1px solid rgba(74,163,255,0.5);}";
+      pill = "QLabel{border-radius:12px;font-size:15px;font-weight:700;color:#8cc4ff;background:#121f31;border:1px solid #2b5281;}";
       state_->setText (tr ("● Sale en %1 s").arg (seconds_to_tx));
       break;
     case State::Receiving:
       bar_->set (cycle_fraction, {0x1f, 0x8f, 0x5f}, {0x3f, 0xd1, 0x8b});
-      pill = "QLabel{border-radius:12px;font-size:15px;font-weight:700;color:#3fd18b;background:rgba(63,209,139,0.12);border:1px solid rgba(63,209,139,0.45);}";
+      pill = "QLabel{border-radius:12px;font-size:15px;font-weight:700;color:#3fd18b;background:#132a24;border:1px solid #25704f;}";
       state_->setText (tr ("● Recibiendo"));
       break;
     case State::Idle:

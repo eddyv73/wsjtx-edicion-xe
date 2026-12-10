@@ -4781,12 +4781,11 @@ void MainWindow::setup_xe_look ()
                       "background:#1a2029;color:#c9d3de;border:1px solid #2a3441;}"
                       "QPushButton:hover{border-color:#4a5563;}"};
   ui->monitorButton->setStyleSheet (base +
-    "QPushButton:checked{color:#3fd18b;background:rgba(63,209,139,0.14);border:1px solid rgba(63,209,139,0.55);}");
-  ui->autoButton->setStyleSheet (base +
-    "QPushButton:checked{color:#8cc4ff;background:rgba(74,163,255,0.16);border:1px solid rgba(74,163,255,0.6);}"
-    "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
+    "QPushButton:checked{color:#3fd18b;background:#142c26;border:1px solid #2a8a5f;}");
+  m_xeButtonBase = base;
+  xe_style_auto_button (m_auto ? "on" : "");
   ui->stopTxButton->setStyleSheet (base +
-    "QPushButton{color:#ff6b7a;background:transparent;border:1px solid rgba(255,77,94,0.6);}"
+    "QPushButton{color:#ff6b7a;background:transparent;border:1px solid #a3343f;}"
     "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:2px solid #ff9aa5;}");
   ui->tuneButton->setStyleSheet (base +
     "QPushButton:checked{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
@@ -4795,6 +4794,21 @@ void MainWindow::setup_xe_look ()
   connect (m_xeTimer, &QTimer::timeout, this, &MainWindow::refresh_xe_look);
   m_xeTimer->start (250);
   refresh_xe_look ();
+}
+
+// Edición XE: Enable Tx en gris (apagado), ámbar (armado para contestar solo),
+// azul (Tx activado) y rojo mientras sale señal (propiedad xe="onair").
+void MainWindow::xe_style_auto_button (QString const& mode)
+{
+  if (m_xeButtonBase.isEmpty ()) return;   // antes de setup_xe_look
+  QString look;
+  if (mode == "on")
+    look = "QPushButton{color:#8cc4ff;background:#142337;border:1px solid #305f99;}";
+  else if (mode == "armed")
+    look = "QPushButton{color:#ffb547;background:#3a2e14;border:1px solid #8a6424;}";
+  ui->autoButton->setStyleSheet (m_xeButtonBase + look
+    + "QPushButton:checked{color:#8cc4ff;background:#142337;border:1px solid #305f99;}"
+      "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
 }
 
 void MainWindow::refresh_xe_look ()
@@ -16322,35 +16336,35 @@ void MainWindow::check_button_color()
                 ui->DX_Call_Button->setStyleSheet("QPushButton {background-color: #9fafd5; border: none;}");
               }
           } else {
-            ui->DX_Call_Button->setStyleSheet("QPushButton {background-color: #ffff00; color: #000000; border: 1px solid #252c36; border-radius: 4px; padding: 3px; outline: none;}");
+            ui->DX_Call_Button->setStyleSheet("QPushButton {background-color: #3a2e14; color: #ffb547; border: 1px solid #8a6424; border-radius: 6px; padding: 3px; outline: none; font-weight: 600;}");
           }
         }
         if (!m_auto) {
           if (m_mode=="FT8" && m_specOp==SpecOp::HOUND && m_hisCall=="") {
             if (m_useDarkStyle) {
-              ui->autoButton->setStyleSheet("QPushButton {background-color: #3a4452; color: #ffffff; border: 1px solid #252c36; color: #e8edf3; border-radius: 5px; padding: 3px; outline: none; min-width: 5em;}");
+              xe_style_auto_button ("");
             } else {
               ui->autoButton->setStyleSheet("");
               ui->autoButton->setStyleSheet("QPushButton {min-width: 5em;}");
             }
           } else {
-            ui->autoButton->setStyleSheet("QPushButton {background-color: #ffff00; color: #000000; border: 1px solid #252c36; border-radius: 4px; padding: 3px; outline: none; min-width: 5em;}");
+            xe_style_auto_button ("armed");
           }
         }
-        if (m_auto) ui->autoButton->setStyleSheet("QPushButton {background-color: #ff0000; color: #ffffff; border: 1px solid #252c36; border-radius: 5px; padding: 3px; outline: none; min-width: 5em;}");
+        if (m_auto) xe_style_auto_button ("on");
     } else {
         ui->DX_Call_Button->setChecked(false);
         if (m_useDarkStyle) {
             ui->DX_Call_Button->setStyleSheet("QPushButton {background-color: #3a4452; color: #ffffff; border: 1px solid #252c36; color: #e8edf3; border-radius: 4px; padding: 3px; outline: none;}");
-            if (!m_auto) ui->autoButton->setStyleSheet("QPushButton {background-color: #3a4452; color: #ffffff; border: 1px solid #252c36; color: #e8edf3; border-radius: 5px; padding: 3px; outline: none; min-width: 5em;}");
-            if (m_auto) ui->autoButton->setStyleSheet("QPushButton {background-color: #ff0000; color: #ffffff; border: 1px solid #252c36; border-radius: 5px; padding: 3px; outline: none; min-width: 5em;}");
+            if (!m_auto) xe_style_auto_button ("");
+            if (m_auto) xe_style_auto_button ("on");
         } else {
             ui->DX_Call_Button->setStyleSheet("QPushButton {background-color: #9fafd5; border: none;}");
             if (!m_auto) {
                 ui->autoButton->setStyleSheet("");
                 ui->autoButton->setStyleSheet("QPushButton {min-width: 5em;}");
             }
-            if (m_auto) ui->autoButton->setStyleSheet("QPushButton {background-color: #ff0000; color: #ffffff; border: 1px solid #252c36; border-radius: 5px; padding: 3px; outline: none; min-width: 5em;}");
+            if (m_auto) xe_style_auto_button ("on");
         }
     }
 
