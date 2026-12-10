@@ -180,7 +180,7 @@ XeDecodeTable::XeDecodeTable (QWidget * parent)
   h->setDefaultAlignment (Qt::AlignLeft | Qt::AlignVCenter);
   // Todas las columnas se pueden arrastrar (incluido el borde Mensaje|País);
   // fit_columns () reparte el ancho para que la tabla siempre llene la vista sin salirse.
-  static int const widths[] = {80, 100, 56, 56, 150, 0, 150, 96};
+  static int const widths[] = {96, 100, 60, 60, 150, 0, 150, 100};
   if (auto * hk = table_->horizontalHeaderItem (ColKm)) hk->setTextAlignment (Qt::AlignRight | Qt::AlignVCenter);
   h->setStretchLastSection (false);
   h->setMinimumSectionSize (44);
