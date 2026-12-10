@@ -155,6 +155,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
   auto block_format = cursor.blockFormat ();
   auto format = cursor.blockCharFormat ();
   format.setFont (char_font_);
+  block_format.setLineHeight (128, QTextBlockFormat::ProportionalHeight);   // Edición XE: filas con aire
   block_format.clearBackground ();
   if (bg.isValid ())
     {
@@ -223,6 +224,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
         }
     }
   cursor.insertText(text.mid (text_index), format);
+  xe_style_block (cursor);
 
   // position so viewport scrolled to left
   cursor.movePosition (QTextCursor::StartOfLine);
@@ -232,6 +234,45 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
       ensureCursorVisible ();
     }
   document ()->setMaximumBlockCount (document ()->maximumBlockCount ());
+}
+
+// Edición XE: da formato de "tabla" a una línea ya insertada sin cambiar su texto
+// (el doble clic sigue leyendo el mismo texto): hora y columnas tenues, la señal
+// con color según qué tan fuerte llega, "CQ" en ámbar y el país al final atenuado.
+void DisplayText::xe_style_block (QTextCursor const& at)
+{
+  static QRegularExpression const row_re {R"(^(\d{4,6})\s+(-?\d+)\s+(-?\d+\.\d)\s+(\d+)\s)"};
+  auto block = at.block ();
+  auto text = block.text ();
+  auto m = row_re.match (text);
+  if (!m.hasMatch ()) return;
+  auto paint = [&] (int start, int length, QColor const& colour, bool bold = false) {
+    if (start < 0 || length <= 0) return;
+    QTextCursor c {document ()};
+    c.setPosition (block.position () + start);
+    c.setPosition (block.position () + start + length, QTextCursor::KeepAnchor);
+    QTextCharFormat f;
+    f.setForeground (colour);
+    if (bold) f.setFontWeight (QFont::DemiBold);
+    c.mergeCharFormat (f);
+  };
+  QColor const dim {0x6e, 0x7c, 0x8c};
+  QColor const soft {0x8b, 0x98, 0xa8};
+  paint (m.capturedStart (1), m.capturedLength (1), dim);
+  int snr = m.captured (2).toInt ();
+  QColor snr_colour = snr >= -10 ? QColor {0x3f, 0xd1, 0x8b} : snr >= -17 ? QColor {0xff, 0xb5, 0x47} : QColor {0xff, 0x8a, 0x8a};
+  paint (m.capturedStart (2), m.capturedLength (2), snr_colour, true);
+  paint (m.capturedStart (3), m.capturedLength (3), dim);
+  paint (m.capturedStart (4), m.capturedLength (4), soft);
+  int nb = text.indexOf (QChar::Nbsp);
+  int msg_end = nb >= 0 ? nb : text.size ();
+  static QRegularExpression const cq_re {R"(\b(CQ|CQDX|QRZ)\b)"};
+  auto cq = cq_re.match (text, m.capturedEnd (0));
+  if (cq.hasMatch () && cq.capturedStart () < msg_end)
+    {
+      paint (cq.capturedStart (), cq.capturedLength (), QColor {0xff, 0xb5, 0x47}, true);
+    }
+  if (nb >= 0) paint (nb, text.size () - nb, soft);
 }
 
 void DisplayText::extend_vertical_scrollbar (int min, int max)
@@ -638,6 +679,8 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
           if ((tw.size () > 0 && tw[0].contains(myCall)) or decodedText.clean_string().contains("; " + myCall)) {
             highlight_types types {Highlight::MyCall};
             set_colours (m_config, &bg, &fg, types);
+            bg = QColor {0x1b, 0x4a, 0x35};   // Edición XE: quien te contesta, en verde
+            fg = QColor {0xd9, 0xfb, 0xea};
             if (m_config->alert_MyCall()) play_MyCall = true;
           } else {
             highlight_types types {Highlight::Tx};

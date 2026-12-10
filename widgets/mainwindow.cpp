@@ -8,6 +8,9 @@
 #include <cinttypes>
 #include <cstring>
 #include <cmath>
+#include <QStyle>
+#include <QTimer>
+#include "XeHeader.hpp"
 #include <limits>
 #include <functional>
 #include <fstream>
@@ -1327,6 +1330,8 @@ MainWindow::MainWindow(QDir const& temp_directory, bool multiple,
 
   ui->sbToneSpacing->values({10, 15, 20, 25, 30});
   QTimer::singleShot (4000, [=] {programStart=false;});
+
+  setup_xe_look ();
 
 // this must be the last statement of constructor
   if (!m_valid) throw std::runtime_error {"Fatal initialization exception"};
@@ -4763,6 +4768,67 @@ void MainWindow::trim_view (bool checked)
   ui->verticalLayout_7->layout()->setSpacing(spacing);
   ui->verticalLayout_8->layout()->setSpacing(spacing);
   ui->tab->layout()->setSpacing(spacing);
+}
+
+// Edición XE: cabecera tipo tablero arriba de la ventana y botones de transmisión
+// con estados claros: verde escuchando, azul listo para transmitir, rojo al aire.
+void MainWindow::setup_xe_look ()
+{
+  m_xeHeader = new XeHeader {ui->centralWidget};
+  ui->verticalLayout_6->insertWidget (0, m_xeHeader);
+
+  QString const base {"QPushButton{font-weight:600;border-radius:8px;padding:5px 14px;min-width:5em;"
+                      "background:#1a2029;color:#c9d3de;border:1px solid #2a3441;}"
+                      "QPushButton:hover{border-color:#4a5563;}"};
+  ui->monitorButton->setStyleSheet (base +
+    "QPushButton:checked{color:#3fd18b;background:rgba(63,209,139,0.14);border:1px solid rgba(63,209,139,0.55);}");
+  ui->autoButton->setStyleSheet (base +
+    "QPushButton:checked{color:#8cc4ff;background:rgba(74,163,255,0.16);border:1px solid rgba(74,163,255,0.6);}"
+    "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
+  ui->stopTxButton->setStyleSheet (base +
+    "QPushButton{color:#ff6b7a;background:transparent;border:1px solid rgba(255,77,94,0.6);}"
+    "QPushButton[xe=\"onair\"]{color:#ffffff;background:#e5384b;border:2px solid #ff9aa5;}");
+  ui->tuneButton->setStyleSheet (base +
+    "QPushButton:checked{color:#ffffff;background:#e5384b;border:1px solid #ff6b7a;}");
+
+  m_xeTimer = new QTimer {this};
+  connect (m_xeTimer, &QTimer::timeout, this, &MainWindow::refresh_xe_look);
+  m_xeTimer->start (250);
+  refresh_xe_look ();
+}
+
+void MainWindow::refresh_xe_look ()
+{
+  if (!m_xeHeader) return;
+  double period_ms = (m_TRperiod > 0 ? m_TRperiod : 15.) * 1000.;
+  auto now = QDateTime::currentMSecsSinceEpoch ();
+  auto index = static_cast<qint64> (now / period_ms);
+  double into = now - index * period_ms;
+  int left = static_cast<int> (std::ceil ((period_ms - into) / 1000.));
+  bool even = 0 == index % 2;
+  bool next_is_mine = ((index + 1) % 2 == 0) == m_txFirst;
+  int to_tx = left + (next_is_mine ? 0 : static_cast<int> (period_ms / 1000.));
+
+  auto state = XeHeader::State::Idle;
+  if (m_transmitting) state = m_tune ? XeHeader::State::Tuning : XeHeader::State::OnAir;
+  else if (m_tune) state = XeHeader::State::Tuning;
+  else if (m_auto) state = XeHeader::State::Ready;
+  else if (m_monitoring) state = XeHeader::State::Receiving;
+
+  m_xeHeader->update_view (m_freqNominal, m_config.bands ()->find (m_freqNominal), m_mode,
+                           ui->TxFreqSpinBox->value (), into / period_ms, left, even, state, to_tx);
+
+  QString buttons = m_transmitting ? "onair" : "";
+  if (buttons != m_xeButtonState)
+    {
+      m_xeButtonState = buttons;
+      for (auto * b : {ui->autoButton, ui->stopTxButton})
+        {
+          b->setProperty ("xe", buttons);
+          b->style ()->unpolish (b);
+          b->style ()->polish (b);
+        }
+    }
 }
 
 // Edición XE: mapa en vivo. Se crea una sola vez y sigue juntando estaciones aunque esté oculto.

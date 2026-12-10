@@ -301,6 +301,7 @@ set (wsjtx_CXXSRCS
   widgets/displaytext.cpp
   widgets/Flags.cpp
   widgets/MapWindow.cpp
+  widgets/XeHeader.cpp
   widgets/WorldLand.cpp
   Decoder/decodedtext.cpp
   getfile.cpp
@@ -894,6 +895,7 @@ set (PALETTE_FILES
   Palettes/Yellow1.pal
   Palettes/Yellow2.pal
   Palettes/ZL1FZ.pal
+  Palettes/XE.pal
 )
 
 if (APPLE)

@@ -108,6 +108,7 @@ class EqualizationToolsDialog;
 class DecodedText;
 class Cloudlog;
 
+class XeHeader;
 class MainWindow
   : public MultiGeometryWidget<3, QMainWindow>
 {
@@ -379,6 +380,8 @@ private slots:
   void on_actionAstronomical_data_toggled (bool);
   void on_actionLive_map_toggled (bool);           // Edición XE
   void ensure_live_map ();                          // Edición XE
+  void setup_xe_look ();                            // Edición XE: cabecera y botones
+  void refresh_xe_look ();
   void reply_from_live_map (QString const& line);   // Edición XE
   void on_actionQSYMessage_Creator_triggered();
   void on_actionQSY_Monitor_triggered();
@@ -538,6 +541,9 @@ private:
   QScopedPointer<LogQSO> m_logDlg;
   QScopedPointer<Astro> m_astroWidget;
   QScopedPointer<MapWindow> m_mapWindow;           // Edición XE
+  XeHeader * m_xeHeader {nullptr};           // Edición XE
+  QTimer * m_xeTimer {nullptr};
+  QString m_xeButtonState;
   QScopedPointer<QSYMessageCreator> m_QSYMessageCreatorWidget;
   QScopedPointer<QSYMessage> m_QSYMessageWidget;
   QScopedPointer<QSYMonitor> m_qsymonitorWidget;

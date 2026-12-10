@@ -59,6 +59,7 @@ public:
 private:
   void AudioAlerts();
   QTimer alertsTimer;
+  void xe_style_block (QTextCursor const&);   // Edición XE
   QString leftJustifyAppendage (QString message, QString const& appendage) const;
   void mouseDoubleClickEvent (QMouseEvent *) override;
 

@@ -395,13 +395,13 @@ void CPlotter::DrawOverlay()                   //DrawOverlay()
   double df = m_binsPerPixel*m_fftBinWidth;
   QPen penOrange(QColor(255,165,0),3);
   QPen penGreen(QColor(15,153,105), 3);        //Mark Tol range or BW with dark green line
-  if(m_useDarkStyle) penGreen.setBrush(Qt::green);   // lighter green for dark style
-  QPen penRed(Qt::red, 3);                     //Mark Tx freq with red
+  if(m_useDarkStyle) penGreen.setBrush(QColor(0x3f,0xd1,0x8b));   // Edición XE: verde RX
+  QPen penRed(QColor(0xff,0x4d,0x5e), 3);      // Edición XE: rojo TX
   QPainter painter(&m_OverlayPixmap);
   painter.setBackground (palette ().brush (backgroundRole ()));
   QLinearGradient gradient(0, 0, 0 ,m_h2);     //fill background with gradient
-  gradient.setColorAt(1, Qt::black);
-  gradient.setColorAt(0, Qt::darkBlue);
+  gradient.setColorAt(1, QColor(0x0d,0x11,0x17));   // Edición XE: fondo del espectro
+  gradient.setColorAt(0, QColor(0x0b,0x1f,0x3a));
   painter.setBrush(gradient);
   painter.drawRect(0, 0, m_w, m_h2);
   painter.setBrush(Qt::SolidPattern);
@@ -469,7 +469,7 @@ void CPlotter::DrawOverlay()                   //DrawOverlay()
   Font.setWeight(QFont::Normal);
   painter0.setFont(Font);
   if (m_useDarkStyle) {
-      painter0.setPen(Qt::white);
+      painter0.setPen(QColor(0x9a,0xa7,0xb6));   // Edición XE
   } else {
       painter0.setPen(Qt::black);
   }
@@ -478,7 +478,7 @@ void CPlotter::DrawOverlay()                   //DrawOverlay()
   m_hdivs = w*df/m_freqPerDiv + 0.9999;
 
   if (m_useDarkStyle) {
-      m_ScalePixmap.fill(Qt::black);
+      m_ScalePixmap.fill(QColor(0x11,0x16,0x1d));   // Edición XE
   } else {
       m_ScalePixmap.fill(Qt::white);
   }
@@ -664,7 +664,7 @@ void CPlotter::DrawOverlay()                   //DrawOverlay()
       x2=XfromFreq(m_rxFreq+bw);
     }
     if (m_bars) {
-      overPainter.setPen(Qt::green);                   // Rx bars
+      overPainter.setPen(QPen(QColor(0x3f,0xd1,0x8b), 2));   // Rx bars (Edición XE)
       overPainter.drawLine(x1,0,x1,m_h); overPainter.drawLine(x2,0,x2,m_h);
     }
   }
@@ -679,7 +679,7 @@ void CPlotter::DrawOverlay()                   //DrawOverlay()
       x1=XfromFreq(m_txFreq-0.5*bw); x2=XfromFreq(m_txFreq+0.5*bw);
     }
     if (m_bars) {
-      overPainter.setPen(Qt::red);                   // Tx bars
+      overPainter.setPen(QPen(QColor(0xff,0x4d,0x5e), 2));   // Tx bars (Edición XE)
       overPainter.drawLine(x1,0,x1,m_h); overPainter.drawLine(x2,0,x2,m_h);
     }
   }
