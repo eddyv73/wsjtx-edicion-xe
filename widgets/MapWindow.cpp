@@ -28,6 +28,8 @@
 #include <QNetworkRequest>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRadialGradient>
+#include <functional>
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -146,6 +148,7 @@ namespace
     double lat {0}, lon {0};
     double x {0}, y {0};          // proyectado, en radianes de arco
     double km {0}, az {0};
+    bool hidden {false};          // del otro lado del globo 3D
     bool approx {false};
     bool cq {false};              // ha llamado CQ alguna vez
     bool calling {false};         // su último mensaje fue un CQ
@@ -165,6 +168,7 @@ namespace
     QString band;
     int snr {-30};
     double x {0}, y {0}, km {0};
+    bool hidden {false};
     QDateTime when;
   };
 
@@ -194,27 +198,27 @@ public:
     set_home (19.43, -99.13);   // CDMX hasta saber la cuadrícula
   }
 
+  // Proyecciones: 0 centrado en mí (azimutal), 1 plano (cilíndrica de Miller),
+  // 2 cónica equidistante, 3 globo 3D (ortográfica, se gira arrastrando)
+  enum Mode {Azimuthal, Cylindrical, Conic, Globe};
+
   void set_home (double lat, double lon)
   {
     lat0_ = lat;
     lon0_ = lon;
-    land_.clear ();
-    int offset = 0;
-    for (int r = 0; r < world_land_ring_count; ++r)
-      {
-        QPolygonF poly;
-        for (int i = 0; i < world_land_ring_sizes[r]; ++i, offset += 2)
-          {
-            double x, y;
-            project (world_land_points[offset + 1], world_land_points[offset], x, y);
-            poly << QPointF {x, y};
-          }
-        land_ << poly;
-      }
-    for (auto& s : stations_) place (s);
-    for (auto& h : hearers_) place_hearer (h);
-    night_time_ = {};
-    update ();
+    view_lat_ = lat;
+    view_lon_ = lon;
+    rebuild ();
+  }
+
+  void set_mode (int m)
+  {
+    mode_ = static_cast<Mode> (qBound (0, m, 3));
+    zoom_ = 1.;
+    pan_ = {};
+    view_lat_ = lat0_;
+    view_lon_ = lon0_;
+    rebuild ();
   }
 
   // Devuelve la estación guardada
@@ -344,44 +348,272 @@ public:
   }
 
 private:
-  void project (double lat, double lon, double& x, double& y) const
+  // Longitud relativa al meridiano central (mi longitud), en (-180, 180]
+  double rel (double lon) const
+  {
+    double d = std::fmod (lon - lon0_ + 540., 360.) - 180.;
+    return d <= -180. ? d + 360. : d;
+  }
+
+  // Constantes de la cónica equidistante (paralelos estándar 10° y 50° N)
+  static double conic_n () {return (std::cos (10 * deg) - std::cos (50 * deg)) / (40 * deg);}
+  static double conic_g () {return std::cos (10 * deg) / conic_n () + 10 * deg;}
+  static double conic_rho0 () {return conic_g () - 30 * deg;}
+
+  // d = longitud relativa en grados. Devuelve false si el punto no se ve (globo).
+  bool project_rel (double lat, double d, double& x, double& y) const
+  {
+    switch (mode_)
+      {
+      case Cylindrical:
+        x = d * deg;
+        y = -1.25 * std::log (std::tan (pi / 4 + .4 * qBound (-89.9, lat, 89.9) * deg));
+        return true;
+      case Conic:
+        {
+          double rho = conic_g () - lat * deg, th = conic_n () * d * deg;
+          x = rho * std::sin (th);
+          y = rho * std::cos (th) - conic_rho0 ();
+          return true;
+        }
+      case Globe:
+        {
+          double pc = view_lat_ * deg, p = lat * deg, dl = (lon0_ + d - view_lon_) * deg;
+          double cosc = std::sin (pc) * std::sin (p) + std::cos (pc) * std::cos (p) * std::cos (dl);
+          x = std::cos (p) * std::sin (dl);
+          y = -(std::cos (pc) * std::sin (p) - std::sin (pc) * std::cos (p) * std::cos (dl));
+          return cosc >= 0.;
+        }
+      case Azimuthal:
+      default:
+        {
+          double p0 = lat0_ * deg, p = lat * deg, dl = d * deg;
+          double cc = std::sin (p0) * std::sin (p) + std::cos (p0) * std::cos (p) * std::cos (dl);
+          double c = std::acos (std::max (-1., std::min (1., cc)));
+          double az = std::atan2 (std::sin (dl) * std::cos (p),
+                                  std::cos (p0) * std::sin (p) - std::sin (p0) * std::cos (p) * std::cos (dl));
+          x = c * std::sin (az);
+          y = -c * std::cos (az);
+          return true;
+        }
+      }
+  }
+
+  bool project (double lat, double lon, double& x, double& y) const
+  {
+    return project_rel (lat, rel (lon), x, y);
+  }
+
+  // Inversa: de coordenadas del mapa a latitud/longitud; false si cae fuera de la Tierra
+  bool unproject (double x, double y, double& lat, double& lon) const
+  {
+    switch (mode_)
+      {
+      case Cylindrical:
+        {
+          if (std::abs (x) > pi) return false;
+          double phi = (std::atan (std::exp (-y / 1.25)) - pi / 4) / .4;
+          if (std::abs (phi) > pi / 2) return false;
+          lat = phi / deg;
+          lon = lon0_ + x / deg;
+          return true;
+        }
+      case Conic:
+        {
+          double yy = y + conic_rho0 ();
+          double rho = std::hypot (x, yy), th = std::atan2 (x, yy);
+          double phi = conic_g () - rho, d = th / conic_n ();
+          if (std::abs (phi) > pi / 2 || std::abs (d) > pi) return false;
+          lat = phi / deg;
+          lon = lon0_ + d / deg;
+          return true;
+        }
+      case Globe:
+        {
+          double yc = -y, r = std::hypot (x, yc);
+          if (r > 1.) return false;
+          double pc = view_lat_ * deg;
+          if (r < 1e-9) {lat = view_lat_; lon = view_lon_; return true;}
+          double c = std::asin (r);
+          lat = std::asin (std::cos (c) * std::sin (pc) + yc * std::sin (c) * std::cos (pc) / r) / deg;
+          lon = view_lon_ + std::atan2 (x * std::sin (c), r * std::cos (c) * std::cos (pc) - yc * std::sin (c) * std::sin (pc)) / deg;
+          return true;
+        }
+      case Azimuthal:
+      default:
+        {
+          double c = std::hypot (x, y);
+          if (c > pi) return false;
+          double az = std::atan2 (x, -y);
+          double p0 = lat0_ * deg;
+          double sl = std::sin (p0) * std::cos (c) + std::cos (p0) * std::sin (c) * std::cos (az);
+          double p = std::asin (std::max (-1., std::min (1., sl)));
+          lat = p / deg;
+          lon = lon0_ + std::atan2 (std::sin (az) * std::sin (c) * std::cos (p0),
+                                    std::cos (c) - std::sin (p0) * sl) / deg;
+          return true;
+        }
+      }
+  }
+
+  // Distancia y rumbo reales desde casa (círculo máximo), sin importar la proyección
+  void great_circle (double lat, double lon, double& km, double& az) const
   {
     double p0 = lat0_ * deg, p = lat * deg, dl = (lon - lon0_) * deg;
     double cc = std::sin (p0) * std::sin (p) + std::cos (p0) * std::cos (p) * std::cos (dl);
-    double c = std::acos (std::max (-1., std::min (1., cc)));
-    double az = std::atan2 (std::sin (dl) * std::cos (p),
-                            std::cos (p0) * std::sin (p) - std::sin (p0) * std::cos (p) * std::cos (dl));
-    x = c * std::sin (az);
-    y = -c * std::cos (az);
-  }
-
-  // Inversa: de coordenadas del mapa a latitud/longitud
-  void unproject (double x, double y, double& lat, double& lon) const
-  {
-    double c = std::hypot (x, y);
-    double az = std::atan2 (x, -y);
-    double p0 = lat0_ * deg;
-    double sl = std::sin (p0) * std::cos (c) + std::cos (p0) * std::sin (c) * std::cos (az);
-    double p = std::asin (std::max (-1., std::min (1., sl)));
-    lat = p / deg;
-    lon = lon0_ + std::atan2 (std::sin (az) * std::sin (c) * std::cos (p0),
-                              std::cos (c) - std::sin (p0) * sl) / deg;
+    km = std::acos (std::max (-1., std::min (1., cc))) * earth_km;
+    az = std::fmod (std::atan2 (std::sin (dl) * std::cos (p),
+                                std::cos (p0) * std::sin (p) - std::sin (p0) * std::cos (p) * std::cos (dl)) / deg + 360., 360.);
   }
 
   void place (Station& s) const
   {
-    project (s.lat, s.lon, s.x, s.y);
-    double c = std::hypot (s.x, s.y);
-    s.km = c * earth_km;
-    s.az = std::fmod (std::atan2 (s.x, -s.y) / deg + 360., 360.);
+    s.hidden = !project (s.lat, s.lon, s.x, s.y);
+    great_circle (s.lat, s.lon, s.km, s.az);
   }
 
   void place_hearer (Hearer& h) const
   {
-    double lat, lon;
+    double lat, lon, az;
     if (!grid_to_latlon (h.grid, lat, lon)) { h.km = -1; return; }
-    project (lat, lon, h.x, h.y);
-    h.km = std::hypot (h.x, h.y) * earth_km;
+    h.hidden = !project (lat, lon, h.x, h.y);
+    great_circle (lat, lon, h.km, az);
+  }
+
+  // Polígono de tierra (puntos lon/lat) proyectado, cortando en el meridiano opuesto
+  void add_ring (QVector<QPointF> const& ring)
+  {
+    if (mode_ == Azimuthal || mode_ == Globe)
+      {
+        QPolygonF poly;
+        for (auto const& q : ring)
+          {
+            double x, y;
+            bool seen = project (q.y (), q.x (), x, y);
+            if (!seen)                    // del otro lado: se pega al borde del globo
+              {
+                double r = std::hypot (x, y);
+                if (r > 1e-9) {x /= r; y /= r;}
+              }
+            poly << QPointF {x, y};
+          }
+        land_ << poly;
+        return;
+      }
+    // Plano y cónica: el meridiano opuesto a casa es la orilla del mapa
+    QVector<QVector<QPointF>> pieces (1);     // (lat, d)
+    int crossings = 0;
+    double prev_d = 0, prev_lat = 0;
+    double mean_lat = 0;
+    for (int i = 0; i < ring.size (); ++i)
+      {
+        double lat = ring[i].y (), d = rel (ring[i].x ());
+        mean_lat += lat;
+        if (i && std::abs (d - prev_d) > 180.)
+          {
+            double e1 = prev_d > 0 ? 180. : -180., e2 = -e1;
+            double a = std::abs (e1 - prev_d), b = std::abs (d - e2);
+            double t = a + b > 0 ? a / (a + b) : .5;
+            double lx = prev_lat + (lat - prev_lat) * t;
+            pieces.back () << QPointF {lx, e1};
+            pieces << QVector<QPointF> {} ;
+            pieces.back () << QPointF {lx, e2};
+            ++crossings;
+          }
+        pieces.back () << QPointF {lat, d};
+        prev_d = d;
+        prev_lat = lat;
+      }
+    if (pieces.size () > 1)
+      {
+        pieces.first () = pieces.last () + pieces.first ();
+        pieces.removeLast ();
+      }
+    if (crossings % 2 == 1 && pieces.size ())   // rodea un polo (Antártida): cerrar por el polo
+      {
+        auto& pc = pieces.first ();
+        double pole = mean_lat < 0 ? -90. : 90.;
+        double from = pc.last ().y (), to = pc.first ().y ();
+        int steps = 72;
+        for (int k = 0; k <= steps; ++k) pc << QPointF {pole, from + (to - from) * k / steps};
+      }
+    for (auto const& piece : pieces)
+      {
+        QPolygonF poly;
+        for (auto const& q : piece)
+          {
+            double x, y;
+            project_rel (q.x (), q.y (), x, y);
+            poly << QPointF {x, y};
+          }
+        land_ << poly;
+      }
+  }
+
+  // Recalcula todo lo proyectado: tierra, contorno, retícula, casa y estaciones
+  void rebuild ()
+  {
+    land_.clear ();
+    int offset = 0;
+    for (int r = 0; r < world_land_ring_count; ++r)
+      {
+        QVector<QPointF> ring;
+        ring.reserve (world_land_ring_sizes[r]);
+        for (int i = 0; i < world_land_ring_sizes[r]; ++i, offset += 2)
+          ring << QPointF {world_land_points[offset], world_land_points[offset + 1]};
+        add_ring (ring);
+      }
+
+    outline_.clear ();
+    auto add = [this] (double lat, double d) {double x, y; project_rel (lat, d, x, y); outline_ << QPointF {x, y};};
+    switch (mode_)
+      {
+      case Cylindrical:
+      case Conic:
+        for (int lat = -90; lat <= 90; lat += 2) add (lat, -180.);
+        for (int d = -180; d <= 180; d += 2) add (90., d);
+        for (int lat = 90; lat >= -90; lat -= 2) add (lat, 180.);
+        for (int d = 180; d >= -180; d -= 2) add (-90., d);
+        break;
+      case Globe:
+      case Azimuthal:
+        {
+          double r = mode_ == Globe ? 1. : pi;
+          for (int k = 0; k <= 180; ++k)
+            outline_ << QPointF {r * std::cos (k * 2 * pi / 180), r * std::sin (k * 2 * pi / 180)};
+        }
+        break;
+      }
+    bounds_ = outline_.boundingRect ();
+
+    graticule_.clear ();
+    if (mode_ != Azimuthal)
+      {
+        auto line = [this] (std::function<void (double, double&, double&)> f, double from, double to) {
+          QPolygonF cur;
+          for (double t = from; t <= to + 1e-9; t += 2.)
+            {
+              double lat, lon, x, y;
+              f (t, lat, lon);
+              if (project (lat, lon, x, y) && (mode_ == Globe || std::abs (rel (lon)) < 179.9))
+                cur << QPointF {x, y};
+              else if (cur.size ()) {graticule_ << cur; cur.clear ();}
+            }
+          if (cur.size () > 1) graticule_ << cur;
+        };
+        for (int lon = -180; lon < 180; lon += 30)
+          line ([lon] (double t, double& la, double& lo) {la = t; lo = lon;}, -88., 88.);
+        for (int lat = -60; lat <= 60; lat += 30)
+          line ([lat, this] (double t, double& la, double& lo) {la = lat; lo = lon0_ - 180. + t;}, 0., 360.);
+      }
+
+    double hx, hy;
+    home_visible_ = project (lat0_, lon0_, hx, hy);
+    home_ = {hx, hy};
+    for (auto& st : stations_) place (st);
+    for (auto& h : hearers_) place_hearer (h);
+    night_time_ = {};
+    update ();
   }
 
   void prune ()
@@ -398,7 +630,7 @@ private:
       }
   }
 
-  // Sombra de la noche y línea gris; se recalcula cada minuto
+  // Sombra de la noche y línea gris; se recalcula cada minuto (y al cambiar la vista)
   void update_night ()
   {
     auto now = QDateTime::currentDateTimeUtc ();
@@ -407,18 +639,18 @@ private:
     double slat, slon;
     subsolar_point (now, slat, slon);
     double sd = std::sin (slat * deg), cd = std::cos (slat * deg);
-    int const N = 260;
-    night_ = QImage {N, N, QImage::Format_ARGB32};
-    for (int j = 0; j < N; ++j)
+    int const W = 300;
+    int const H = std::max (60, int (W * bounds_.height () / std::max (1e-6, bounds_.width ())));
+    night_ = QImage {W, H, QImage::Format_ARGB32};
+    for (int j = 0; j < H; ++j)
       {
         auto line = reinterpret_cast<QRgb *> (night_.scanLine (j));
-        double y = (j + .5) / N * 2 * pi - pi;
-        for (int i = 0; i < N; ++i)
+        double y = bounds_.top () + (j + .5) / H * bounds_.height ();
+        for (int i = 0; i < W; ++i)
           {
-            double x = (i + .5) / N * 2 * pi - pi;
-            if (std::hypot (x, y) > pi) { line[i] = qRgba (0, 0, 0, 0); continue; }
+            double x = bounds_.left () + (i + .5) / W * bounds_.width ();
             double lat, lon;
-            unproject (x, y, lat, lon);
+            if (!unproject (x, y, lat, lon)) { line[i] = qRgba (0, 0, 0, 0); continue; }
             double h = std::asin (std::sin (lat * deg) * sd
                                   + std::cos (lat * deg) * cd * std::cos ((lon - slon) * deg)) / deg;
             double a = h >= 0 ? 0. : std::min (1., -h / 12.) * .68;            // noche
@@ -434,9 +666,12 @@ private:
       }
   }
 
-  double scale () const { return std::min (width (), height ()) / 2. / pi * .94 * zoom_; }
+  double scale () const
+  {
+    return std::min (width () / bounds_.width (), height () / bounds_.height ()) * .94 * zoom_;
+  }
   QPointF centre () const { return QPointF {width () / 2., height () / 2.} + pan_; }
-  QPointF to_screen (double x, double y) const { return centre () + QPointF {x, y} * scale (); }
+  QPointF to_screen (double x, double y) const { return centre () + (QPointF {x, y} - bounds_.center ()) * scale (); }
 
   void paintEvent (QPaintEvent *) override
   {
@@ -448,23 +683,36 @@ private:
     double const s = scale ();
     QPointF const c = centre ();
 
-    // Océano: el disco de toda la Tierra
-    p.setPen (QPen {QColor {"#253244"}, 1.2});
-    p.setBrush (QColor {"#0f1c2b"});
-    p.drawEllipse (c, pi * s, pi * s);
-
-    // Tierra firme
+    // Océano (la forma de la Tierra en esta proyección), tierra firme y retícula
     p.save ();
     p.translate (c);
     p.scale (s, s);
-    p.setPen (QPen {QColor {"#3a4f66"}, 0.8 / s});
-    p.setBrush (QColor {"#1c2733"});
-    for (auto const& poly : land_) p.drawPolygon (poly);
+    p.translate (-bounds_.center ());
+    if (mode_ == Globe)                     // un poco de volumen para el globo
+      {
+        QRadialGradient g {QPointF {-.35, -.4}, 1.5};
+        g.setColorAt (0, QColor {"#10263d"});
+        g.setColorAt (1, QColor {"#060d16"});
+        p.setBrush (g);
+      }
+    else p.setBrush (QColor {"#0b1724"});
+    p.setPen (QPen {QColor {"#253244"}, 1.2 / s});
+    p.drawPolygon (outline_);
+    p.setClipPath ([this] {QPainterPath path; path.addPolygon (outline_); return path;} ());
+    p.setPen (QPen {QColor {"#55769a"}, 0.9 / s});
+    p.setBrush (QColor {mode_ == Globe ? "#2b4058" : "#233447"});
+    for (auto const& poly : land_) p.drawPolygon (poly, Qt::WindingFill);
+    p.setPen (QPen {QColor {120, 150, 180, 45}, 0.8 / s});
+    p.setBrush (Qt::NoBrush);
+    for (auto const& g : graticule_) p.drawPolyline (g);
     p.restore ();
 
-    // Noche y línea gris
-    update_night ();
-    p.drawImage (QRectF {c - QPointF {pi * s, pi * s}, QSizeF {2 * pi * s, 2 * pi * s}}, night_);
+    // Noche y línea gris (en el globo, no mientras se gira)
+    if (!(mode_ == Globe && dragging_))
+      {
+        update_night ();
+        p.drawImage (QRectF {to_screen (bounds_.left (), bounds_.top ()), to_screen (bounds_.right (), bounds_.bottom ())}, night_);
+      }
 
     // Anillos de distancia
     QFont small = font ();
@@ -472,6 +720,7 @@ private:
     p.setFont (small);
     for (int km : {2500, 5000, 10000, 15000})
       {
+        if (mode_ != Azimuthal) break;
         double r = km / earth_km * s;
         p.setPen (QPen {QColor {120, 150, 180, 70}, 1, Qt::DashLine});
         p.setBrush (Qt::NoBrush);
@@ -480,8 +729,8 @@ private:
         p.drawText (c + QPointF {4, -r - 3}, QLocale {}.toString (km) + " km");
       }
 
-    // Puntos cardinales
-    p.setPen (QColor {150, 175, 200, 170});
+    // Puntos cardinales (solo en el mapa centrado en mí)
+    p.setPen (QColor {mode_ == Azimuthal ? 150 : 0, 175, 200, mode_ == Azimuthal ? 170 : 0});
     double edge = pi * s + 12;
     p.drawText (c + QPointF {-4, -edge + 4}, "N");
     p.drawText (c + QPointF {-4, edge + 6}, "S");
@@ -495,10 +744,10 @@ private:
     // Quién nos oye (PSK Reporter): triángulos cian con una línea tenue desde casa
     for (auto const * h : visible_hearers ())
       {
-        if (h->km < 0) continue;
+        if (h->km < 0 || h->hidden) continue;
         QPointF pt = to_screen (h->x, h->y);
         p.setPen (QPen {QColor {34, 211, 238, 45}, 1});
-        p.drawLine (c, pt);
+        if (home_visible_) p.drawLine (to_screen (home_.x (), home_.y ()), pt);
         double r = 4. + std::max (0., std::min (1., (h->snr + 24) / 34.)) * 3.;
         QPolygonF tri;
         tri << pt + QPointF {0, -r} << pt + QPointF {r * .9, r * .7} << pt + QPointF {-r * .9, r * .7};
@@ -514,6 +763,7 @@ private:
     std::sort (list.begin (), list.end (), [] (Station const * a, Station const * b) { return a->last < b->last; });
     for (auto const * st : list)
       {
+        if (st->hidden) continue;
         double age = st->last.msecsTo (now) / 1000.;
         double fade = std::max (.18, 1. - age / std::max (60., double (max_age_s_)) * .85);
         QPointF pt = to_screen (st->x, st->y);
@@ -586,7 +836,7 @@ private:
       }
 
     // Casa
-    QPointF h = c;
+    QPointF h = to_screen (home_.x (), home_.y ());
     QPainterPath star;
     for (int i = 0; i < 10; ++i)
       {
@@ -597,11 +847,13 @@ private:
     star.closeSubpath ();
     p.setPen (QPen {QColor {"#0b0f14"}, 1});
     p.setBrush (QColor {"#3b9eff"});
-    p.drawPath (star);
+    if (home_visible_) p.drawPath (star);
 
     p.setPen (QColor {130, 150, 170});
     p.drawText (QPointF {8., height () - 8.},
-                tr ("Rueda: zoom · Arrastrar: mover · Doble clic: centrar · Borde blanco = CQ · ▲ cian = te oyó · Sombra = noche, franja dorada = línea gris"));
+                mode_ == Globe
+                ? tr ("Arrastrar: girar el globo · Rueda: zoom · Doble clic: volver a casa · Borde blanco = CQ · ▲ cian = te oyó")
+                : tr ("Rueda: zoom · Arrastrar: mover · Doble clic: centrar · Borde blanco = CQ · ▲ cian = te oyó · Sombra = noche, franja dorada = línea gris"));
   }
 
   Station const * station_at (QPoint pos) const
@@ -610,6 +862,7 @@ private:
     double bestd = 10.;
     for (auto const * st : visible ())
       {
+        if (st->hidden) continue;
         double d = QLineF {to_screen (st->x, st->y), QPointF {pos}}.length ();
         if (d < bestd) { bestd = d; best = st; }
       }
@@ -622,7 +875,7 @@ private:
     double bestd = 10.;
     for (auto const * h : visible_hearers ())
       {
-        if (h->km < 0) continue;
+        if (h->km < 0 || h->hidden) continue;
         double d = QLineF {to_screen (h->x, h->y), QPointF {pos}}.length ();
         if (d < bestd) { bestd = d; best = h; }
       }
@@ -634,12 +887,17 @@ private:
     if (e->button () == Qt::LeftButton) { dragging_ = true; last_ = e->pos (); }
   }
 
-  void mouseReleaseEvent (QMouseEvent *) override { dragging_ = false; }
+  void mouseReleaseEvent (QMouseEvent *) override
+  {
+    dragging_ = false;
+    if (mode_ == Globe) {night_time_ = {}; update ();}
+  }
 
   void mouseDoubleClickEvent (QMouseEvent *) override
   {
     zoom_ = 1.;
     pan_ = {};
+    if (mode_ == Globe) {view_lat_ = lat0_; view_lon_ = lon0_; rebuild ();}
     update ();
   }
 
@@ -647,6 +905,15 @@ private:
   {
     if (dragging_)
       {
+        if (mode_ == Globe)                 // girar el globo
+          {
+            QPointF dd = e->pos () - last_;
+            view_lon_ -= dd.x () / scale () / deg;
+            view_lat_ = qBound (-89., view_lat_ + dd.y () / scale () / deg, 89.);
+            last_ = e->pos ();
+            rebuild ();
+            return;
+          }
         pan_ += e->pos () - last_;
         last_ = e->pos ();
         update ();
@@ -706,6 +973,13 @@ private:
   }
 
   double lat0_ {0}, lon0_ {0};
+  double view_lat_ {0}, view_lon_ {0};    // centro del globo 3D
+  Mode mode_ {Cylindrical};
+  QPolygonF outline_;
+  QRectF bounds_ {-pi, -pi, 2 * pi, 2 * pi};
+  QVector<QPolygonF> graticule_;
+  QPointF home_;
+  bool home_visible_ {true};
   double zoom_ {1.};
   QPointF pan_;
   bool dragging_ {false};
@@ -851,6 +1125,7 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   , canvas_ {new MapCanvas {this}}
   , meter_ {new BandMeter {this}}
   , age_combo_ {new QComboBox {this}}
+  , projection_ {new QComboBox {this}}
   , cq_only_ {new QCheckBox {tr ("Solo CQ"), this}}
   , heard_by_ {new QCheckBox {tr ("¿Quién me oye?"), this}}
   , alerts_ {new QCheckBox {tr ("Avisar países nuevos"), this}}
@@ -865,6 +1140,13 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   , psk_timer_ {new QTimer {this}}
 {
   setWindowTitle (tr ("Mapa en vivo"));
+  projection_->addItem (tr ("Centrado en mí"), 0);
+  projection_->addItem (tr ("Plano (cilíndrica)"), 1);
+  projection_->addItem (tr ("Cónica"), 2);
+  projection_->addItem (tr ("Globo 3D"), 3);
+  projection_->setToolTip (tr ("Proyección del mapa.\nCentrado en mí: distancia y rumbo reales desde tu casa (para antenas direccionales).\n"
+                               "Plano: el mapamundi de siempre.\nCónica: en abanico, menos deformación en el hemisferio norte.\n"
+                               "Globo 3D: arrastra para girarlo."));
   age_combo_->addItem (tr ("Últimos 15 min"), 15);
   age_combo_->addItem (tr ("Últimos 30 min"), 30);
   age_combo_->addItem (tr ("Última hora"), 60);
@@ -920,6 +1202,7 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   top->addWidget (cq_only_);
   top->addWidget (heard_by_);
   top->addWidget (alerts_);
+  top->addWidget (projection_);
   top->addWidget (age_combo_);
   auto layout = new QVBoxLayout {this};
   layout->setContentsMargins (6, 6, 6, 6);
@@ -931,6 +1214,9 @@ MapWindow::MapWindow (QSettings * settings, QWidget * parent)
   connect (age_combo_, static_cast<void (QComboBox::*) (int)> (&QComboBox::currentIndexChanged), [this] (int) {
       canvas_->set_max_age_minutes (age_combo_->currentData ().toInt ());
       update_summary ();
+    });
+  connect (projection_, static_cast<void (QComboBox::*) (int)> (&QComboBox::currentIndexChanged), [this] (int) {
+      canvas_->set_mode (projection_->currentData ().toInt ());
     });
   connect (cq_only_, &QCheckBox::toggled, [this] (bool b) {
       canvas_->set_cq_only (b);
@@ -989,6 +1275,8 @@ void MapWindow::read_settings ()
   if (!settings_->contains ("geometry") || width () < 1000) resize (1250, 820);
   if (!splitter_->restoreState (settings_->value ("splitter").toByteArray ()))
     splitter_->setSizes ({800, 450});
+  projection_->setCurrentIndex (settings_->value ("projection", 1).toInt ());
+  canvas_->set_mode (projection_->currentData ().toInt ());
   age_combo_->setCurrentIndex (settings_->value ("age_index", 1).toInt ());
   canvas_->set_max_age_minutes (age_combo_->currentData ().toInt ());
   cq_only_->setChecked (settings_->value ("cq_only", false).toBool ());
@@ -1002,6 +1290,7 @@ void MapWindow::write_settings ()
   settings_->setValue ("geometry", saveGeometry ());
   settings_->setValue ("splitter", splitter_->saveState ());
   settings_->setValue ("age_index", age_combo_->currentIndex ());
+  settings_->setValue ("projection", projection_->currentIndex ());
   settings_->setValue ("cq_only", cq_only_->isChecked ());
   settings_->setValue ("alerts", alerts_->isChecked ());
   settings_->setValue ("heard_by", heard_by_->isChecked ());

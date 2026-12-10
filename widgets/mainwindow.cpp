@@ -4939,6 +4939,19 @@ void MainWindow::setup_xe_look ()
   addDockWidget (Qt::BottomDockWidgetArea, m_xeWfDock);
   m_wideGraph->show ();
 
+  // "Mi QSO": el panel de la frecuencia RX, donde se ve lo que mandas y lo que te contestan
+  ui->decodes_splitter->widget (1)->setParent (nullptr);
+  auto * qso = ui->rh_decodes_widget;
+  qso->setObjectName ("xe_qso");
+  qso->setStyleSheet ("#xe_qso{background:#11161d;} #xe_qso QLabel{background:transparent;color:#8b98a8;}"
+                      "DisplayText{background:#11161d;border:none;}");
+  ui->rh_decodes_title_label->setText (tr ("Lo que mandas y lo que te contestan (tu frecuencia RX)"));
+  m_xeQsoDock = make_dock (tr ("Mi QSO"), "xe_dock_qso", qso);
+  addDockWidget (Qt::BottomDockWidgetArea, m_xeQsoDock);
+  splitDockWidget (m_xeWfDock, m_xeQsoDock, Qt::Horizontal);
+  m_xeQsoDock->show ();
+  qso->show ();
+
   m_xeClassicDock = make_dock (tr ("Controles clásicos"), "xe_dock_classic", classic);
   addDockWidget (Qt::BottomDockWidgetArea, m_xeClassicDock);
   tabifyDockWidget (m_xeWfDock, m_xeClassicDock);
@@ -4958,6 +4971,7 @@ void MainWindow::setup_xe_look ()
     {
       resizeDocks ({m_xeTxDock, m_xeMapDock}, {340, 560}, Qt::Horizontal);
       resizeDocks ({m_xeWfDock}, {230}, Qt::Vertical);
+      resizeDocks ({m_xeWfDock, m_xeQsoDock}, {900, 520}, Qt::Horizontal);
       QTimer::singleShot (0, this, [this] {
           if (!isMaximized ()) resize (qMax (width (), 1700), qMax (height (), 1000));
         });

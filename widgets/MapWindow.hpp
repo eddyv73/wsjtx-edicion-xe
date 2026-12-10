@@ -85,6 +85,7 @@ private:
   MapCanvas * canvas_;
   BandMeter * meter_;
   QComboBox * age_combo_;
+  QComboBox * projection_;   // Edición XE: tipo de mapa
   QCheckBox * cq_only_;
   QCheckBox * heard_by_;
   QCheckBox * alerts_;

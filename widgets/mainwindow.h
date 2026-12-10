@@ -553,6 +553,7 @@ private:
   QDockWidget * m_xeMapDock {nullptr};
   QDockWidget * m_xeWfDock {nullptr};
   QDockWidget * m_xeClassicDock {nullptr};
+  QDockWidget * m_xeQsoDock {nullptr};
   QPushButton * m_xeMsgRows[6] {};
   QLabel * m_xeTxInfo {nullptr};
   QLabel * m_xeDxLabel {nullptr};
