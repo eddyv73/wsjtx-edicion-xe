@@ -4950,19 +4950,25 @@ void MainWindow::setup_xe_look ()
       QString const name {bands[i]};
       connect (b, &QPushButton::clicked, [this, name] {
           if (m_transmitting) return;                 // no cambiar de banda al aire
+          // Se elige la frecuencia "preferida" de la banda (la estándar de FT8);
+          // si no hay, la primera. Así no cae en la de DXpediciones (Fox/Hound).
           auto * model = ui->bandComboBox->model ();
+          auto const& frequencies = m_config.frequencies ();
+          int first = -1, preferred = -1;
           for (int row = 0; row < model->rowCount (); ++row)
             {
-              auto const& frequencies = m_config.frequencies ();
               auto src = frequencies->mapToSource (frequencies->index (row, FrequencyList_v2_101::frequency_column));
               if (!src.isValid ()) continue;
-              auto f = frequencies->frequency_list ()[src.row ()].frequency_;
-              if (m_config.bands ()->find (f) == name)
-                {
-                  ui->bandComboBox->setCurrentIndex (row);
-                  on_bandComboBox_activated (row);
-                  break;
-                }
+              auto const& item = frequencies->frequency_list ()[src.row ()];
+              if (m_config.bands ()->find (item.frequency_) != name) continue;
+              if (first < 0) first = row;
+              if (item.preferred_) { preferred = row; break; }
+            }
+          int row = preferred >= 0 ? preferred : first;
+          if (row >= 0)
+            {
+              ui->bandComboBox->setCurrentIndex (row);
+              on_bandComboBox_activated (row);
             }
           refresh_xe_look ();
         });
