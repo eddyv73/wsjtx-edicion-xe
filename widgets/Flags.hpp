@@ -1,5 +1,5 @@
 // -*- Mode: C++ -*-
-// Edición XE: banderas emoji para entidades DXCC (prefijo principal de cty.dat)
+// Skywave FT8: banderas emoji para entidades DXCC (prefijo principal de cty.dat)
 #ifndef WSJTX_FLAGS_HPP
 #define WSJTX_FLAGS_HPP
 

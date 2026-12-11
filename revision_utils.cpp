@@ -80,6 +80,12 @@ QString version (bool include_patch)
 
 QString program_title (QString const& revision)
 {
-  QString id {QCoreApplication::applicationName () + "   v" + QCoreApplication::applicationVersion ()};
+  // Skywave FT8: nombre propio en títulos; el perfil (--rig-name) se muestra aparte.
+  // applicationName () no se toca porque de él dependen la configuración y los datos.
+  QString name {QCoreApplication::applicationName ()};
+  QString id {"Skywave FT8"};
+  int sep = name.indexOf (" - ");
+  if (sep >= 0) id += " · perfil " + name.mid (sep + 3);
+  id += "   v" + QCoreApplication::applicationVersion ();
   return id + " " + revision ;
 }

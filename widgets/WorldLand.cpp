@@ -1,5 +1,5 @@
 // Generado por herramientas/gen_world.py a partir de Natural Earth 110m (dominio público)
-// Edición XE: contornos de tierra firme para el mapa en vivo
+// Skywave FT8: contornos de tierra firme para el mapa en vivo
 
 extern int const world_land_ring_count = 126;
 extern int const world_land_ring_sizes[] = {13,11,21,9,7,13,25,556,23,10,9,17,30,36,13,9,10,5,7,49,224,6,7,8,7,15,10,9,9,7,23,7,11,22,6,9,14,67,45,13,35,46,27,10,8,12,9,9,14,6,33,9,11,36,10,17,9,5,9,7,42,8,9,6,7,12,12,11,11,10,37,7,16,9,8,16,33,11,22,12,6,9,44,7,8,7,12,20,20,9,1320,52,11,5,8,932,45,6,11,73,15,8,11,17,7,8,9,13,22,26,28,11,7,7,8,7,9,11,7,18,12,15,11,21,65,132};

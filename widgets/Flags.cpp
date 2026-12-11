@@ -1,4 +1,4 @@
-// Edición XE: banderas emoji para entidades DXCC
+// Skywave FT8: banderas emoji para entidades DXCC
 #include "Flags.hpp"
 
 #include <QHash>

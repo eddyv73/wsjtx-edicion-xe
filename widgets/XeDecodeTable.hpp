@@ -1,4 +1,4 @@
-// Edición XE: tabla de decodificaciones (Actividad de la banda) con columnas reales
+// Skywave FT8: tabla de decodificaciones (Actividad de la banda) con columnas reales
 #ifndef XE_DECODE_TABLE_HPP__
 #define XE_DECODE_TABLE_HPP__
 

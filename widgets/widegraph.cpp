@@ -96,7 +96,7 @@ WideGraph::WideGraph(QSettings * settings, QWidget *parent) :
     ui->widePlot->setStartFreq(m_settings->value("StartFreq",0).toInt());
     ui->fStartSpinBox->setValue(ui->widePlot->startFreq());
     m_waterfallPalette=m_settings->value("WaterfallPalette","XE").toString();
-    // Edición XE: la primera vez se cambia a la paleta XE (luego se respeta lo que elijas)
+    // Skywave FT8: la primera vez se cambia a la paleta XE (luego se respeta lo que elijas)
     if (!m_settings->value("XEPaletteApplied2", false).toBool()) {
       m_waterfallPalette = "XE";
       m_settings->setValue("WaterfallPalette", m_waterfallPalette);

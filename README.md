@@ -1,8 +1,8 @@
-# WSJT-X · Edición XE
+# Skywave FT8
 
-Una versión **no oficial** de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html) 3.0.1 con interfaz moderna en español: tema oscuro, todo en una sola ventana con paneles acoplables, mapa en vivo con banderas y ayudas para hacer tus primeros contactos en FT8.
+**Skywave FT8** es una versión **no oficial** de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html) 3.0.1 con interfaz moderna en español: tema oscuro, todo en una sola ventana con paneles acoplables, mapa en vivo con banderas y ayudas para hacer tus primeros contactos en FT8.
 
-> ⚠️ **No es el WSJT-X oficial.** El decodificador, la transmisión y el control del radio son los de WSJT-X, sin cambios. Lo que cambia es la interfaz. Si buscas el programa oficial, descárgalo de <https://wsjt.sourceforge.io>.
+> ⚠️ **Skywave FT8 no es el WSJT-X oficial ni está afiliado a su equipo.** El decodificador, la transmisión y el control del radio son los de WSJT-X, sin cambios. Lo que cambia es la interfaz. Si buscas el programa oficial, descárgalo de <https://wsjt.sourceforge.io>.
 
 ## Qué trae
 
@@ -11,7 +11,7 @@ Una versión **no oficial** de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html) 
 - **Actividad de la banda**: tabla con columnas (UTC, señal con barrita de color, DT, Hz, estación con bandera, mensaje, país, distancia). Doble clic contesta; clic derecho abre un menú (contestar, copiar indicativo o mensaje, buscar en QRZ.com).
 - **Transmisión**: botones de banda, un letrero grande que dice si **va a transmitir o no** (NO ARMADO · EN ESPERA · ARMADO · AL AIRE), botón **Desarmar** y los mensajes Tx1 a Tx6.
 - **Mi QSO**: lo que mandas y lo que te contestan en tu frecuencia RX, con colores legibles.
-- **Cascada** con paleta nueva "XE".
+- **Cascada** con paleta nueva "XE" (oscura).
 - Los **controles clásicos** de WSJT-X siguen disponibles en un panel aparte.
 
 Arrastra el título de un panel para sacarlo como ventana; doble clic en el título lo regresa. El acomodo se guarda al salir.
@@ -38,8 +38,8 @@ cd hamlib-src && ./bootstrap && ./configure --prefix="$PWD/../hamlib-prefix" \
   --disable-shared --enable-static --without-cxx-binding
 make -j"$(sysctl -n hw.ncpu)" && make install && cd ..
 
-# WSJT-X Edición XE
-cmake -S wsjtx-edicion-xe -B build -DCMAKE_BUILD_TYPE=Release \
+# Skywave FT8
+cmake -S skywave-ft8 -B build -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
   -DCMAKE_Fortran_COMPILER="$(brew --prefix gcc)/bin/gfortran" \
   -DCMAKE_PREFIX_PATH="$PWD/hamlib-prefix;$(brew --prefix qt@5);$(brew --prefix libusb);$(brew --prefix fftw);$(brew --prefix boost)"
@@ -57,13 +57,15 @@ codesign --force --deep -s - instalado/wsjtx.app
 open -n instalado/wsjtx.app --args --rig-name=XE
 ```
 
+(`XE` es solo el nombre del perfil; puedes usar el que quieras.)
+
 La primera vez copia tu configuración de radio, audio e indicativo del perfil normal.
 
 ## Créditos y licencia
 
 WSJT-X es obra de Joe Taylor, K1JT, Steve Franke, K9AN, Bill Somerville, G4WJS, y el equipo de desarrollo de WSJT. Ver [README-WSJT-X.md](README-WSJT-X.md) y [AUTHORS](AUTHORS).
 
-Esta edición se distribuye bajo la misma licencia, **GNU GPL v3** (ver [COPYING](COPYING)). El historial de git empieza con el código original de WSJT-X 3.0.1 sin cambios (etiqueta `upstream-3.0.1`), así que puedes ver exactamente qué se modificó con:
+Skywave FT8 se distribuye bajo la misma licencia, **GNU GPL v3** (ver [COPYING](COPYING)). El historial de git empieza con el código original de WSJT-X 3.0.1 sin cambios (etiqueta `upstream-3.0.1`), así que puedes ver exactamente qué se modificó con:
 
 ```sh
 git diff upstream-3.0.1 HEAD

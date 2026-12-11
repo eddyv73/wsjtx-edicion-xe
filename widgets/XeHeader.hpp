@@ -1,4 +1,4 @@
-// Edición XE: cabecera tipo tablero (frecuencia, banda, modo, ciclo, hora UTC y estado)
+// Skywave FT8: cabecera tipo tablero (frecuencia, banda, modo, ciclo, hora UTC y estado)
 #ifndef XE_HEADER_HPP__
 #define XE_HEADER_HPP__
 

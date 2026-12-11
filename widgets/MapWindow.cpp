@@ -1,4 +1,4 @@
-// Edición XE: mapa en vivo de las estaciones decodificadas
+// Skywave FT8: mapa en vivo de las estaciones decodificadas
 //
 // Proyección azimutal equidistante centrada en la cuadrícula propia: las
 // distancias desde el centro son reales y las direcciones son el rumbo de
@@ -1371,7 +1371,7 @@ void MapWindow::add_decode (QString const& call, QString const& grid, int snr, Q
           replied_alerts_[call] = now;
           auto text = tr ("📞 ¡%1 %2 te está contestando! (%3 dB)").arg (flag, call).arg (snr);
           show_toast (text, true);
-          if (alerts_->isChecked ()) notify (tr ("WSJT-X XE · ¡Te contestan!"), text, "Hero");
+          if (alerts_->isChecked ()) notify (tr ("Skywave FT8 · ¡Te contestan!"), text, "Hero");
         }
     }
 
@@ -1529,7 +1529,7 @@ void MapWindow::query_psk_reporter ()
   q.addQueryItem ("rronly", "1");
   url.setQuery (q);
   QNetworkRequest request {url};
-  request.setRawHeader ("User-Agent", "WSJT-X XE live map");
+  request.setRawHeader ("User-Agent", "Skywave FT8 live map");
   network_->get (request);
   psk_status_->setText (tr ("▲ Consultando PSK Reporter…"));
 }
@@ -1643,7 +1643,7 @@ void MapWindow::check_new_country (QString const& call, QString const& country, 
   canvas_->mark_new_country (call);
   auto text = tr ("🆕 ¡País nuevo! %1 %2 — %3 en %4").arg (flag, country, call, band);
   show_toast (text);
-  if (alerts_->isChecked ()) notify (tr ("WSJT-X XE · ¡País nuevo!"), tr ("%1 %2 — %3 en %4").arg (flag, country, call, band), "Glass");
+  if (alerts_->isChecked ()) notify (tr ("Skywave FT8 · ¡País nuevo!"), tr ("%1 %2 — %3 en %4").arg (flag, country, call, band), "Glass");
 }
 
 void MapWindow::show_toast (QString const& text, bool important)

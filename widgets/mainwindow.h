@@ -380,12 +380,12 @@ private slots:
   void handle_transceiver_failure (QString const& reason);
   void handle_leavingSettings();
   void on_actionAstronomical_data_toggled (bool);
-  void on_actionLive_map_toggled (bool);           // Edición XE
-  void ensure_live_map ();                          // Edición XE
-  void setup_xe_look ();                            // Edición XE: cabecera y botones
+  void on_actionLive_map_toggled (bool);           // Skywave FT8
+  void ensure_live_map ();                          // Skywave FT8
+  void setup_xe_look ();                            // Skywave FT8: cabecera y botones
   void refresh_xe_look ();
   void xe_style_auto_button (QString const& mode);
-  void reply_from_live_map (QString const& line);   // Edición XE
+  void reply_from_live_map (QString const& line);   // Skywave FT8
   void on_actionQSYMessage_Creator_triggered();
   void on_actionQSY_Monitor_triggered();
   void alertQSYmessage();
@@ -543,8 +543,8 @@ private:
   QScopedPointer<FastGraph> m_fastGraph;
   QScopedPointer<LogQSO> m_logDlg;
   QScopedPointer<Astro> m_astroWidget;
-  QScopedPointer<MapWindow> m_mapWindow;           // Edición XE
-  XeHeader * m_xeHeader {nullptr};           // Edición XE
+  QScopedPointer<MapWindow> m_mapWindow;           // Skywave FT8
+  XeHeader * m_xeHeader {nullptr};           // Skywave FT8
   QTimer * m_xeTimer {nullptr};
   QString m_xeButtonState;
   QString m_xeButtonBase;

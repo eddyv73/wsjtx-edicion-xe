@@ -1,5 +1,5 @@
 // -*- Mode: C++ -*-
-// Edición XE: mapa en vivo de las estaciones decodificadas
+// Skywave FT8: mapa en vivo de las estaciones decodificadas
 //
 //  - mapa azimutal centrado en la cuadrícula propia, con la línea gris (día/noche)
 //  - "¿A quién le contesto?": los que llaman CQ con más probabilidad de contestar
@@ -85,7 +85,7 @@ private:
   MapCanvas * canvas_;
   BandMeter * meter_;
   QComboBox * age_combo_;
-  QComboBox * projection_;   // Edición XE: tipo de mapa
+  QComboBox * projection_;   // Skywave FT8: tipo de mapa
   QCheckBox * cq_only_;
   QCheckBox * heard_by_;
   QCheckBox * alerts_;

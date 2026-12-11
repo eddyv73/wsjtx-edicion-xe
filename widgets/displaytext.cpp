@@ -152,7 +152,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
 {
   auto cursor = textCursor ();
   cursor.movePosition (location);
-  // Edición XE: los resaltados de colores chillones (rosa, amarillo, gris claro) se
+  // Skywave FT8: los resaltados de colores chillones (rosa, amarillo, gris claro) se
   // pasan a fondos oscuros del mismo tono con texto claro, para que se lean
   if (bg.isValid () && bg != QColor {0x1b, 0x4a, 0x35})
     {
@@ -167,7 +167,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
   auto block_format = cursor.blockFormat ();
   auto format = cursor.blockCharFormat ();
   format.setFont (char_font_);
-  block_format.setLineHeight (128, QTextBlockFormat::ProportionalHeight);   // Edición XE: filas con aire
+  block_format.setLineHeight (128, QTextBlockFormat::ProportionalHeight);   // Skywave FT8: filas con aire
   block_format.clearBackground ();
   if (bg.isValid ())
     {
@@ -248,7 +248,7 @@ void DisplayText::insertText(QString const& text, QColor bg, QColor fg
   document ()->setMaximumBlockCount (document ()->maximumBlockCount ());
 }
 
-// Edición XE: da formato de "tabla" a una línea ya insertada sin cambiar su texto
+// Skywave FT8: da formato de "tabla" a una línea ya insertada sin cambiar su texto
 // (el doble clic sigue leyendo el mismo texto): hora y columnas tenues, la señal
 // con color según qué tan fuerte llega, "CQ" en ámbar y el país al final atenuado.
 void DisplayText::xe_style_block (QTextCursor const& at)
@@ -691,7 +691,7 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
           if ((tw.size () > 0 && tw[0].contains(myCall)) or decodedText.clean_string().contains("; " + myCall)) {
             highlight_types types {Highlight::MyCall};
             set_colours (m_config, &bg, &fg, types);
-            bg = QColor {0x1b, 0x4a, 0x35};   // Edición XE: quien te contesta, en verde
+            bg = QColor {0x1b, 0x4a, 0x35};   // Skywave FT8: quien te contesta, en verde
             fg = QColor {0xd9, 0xfb, 0xea};
             if (m_config->alert_MyCall()) play_MyCall = true;
           } else {
@@ -749,7 +749,7 @@ void DisplayText::displayDecodedText(DecodedText const& decodedText, QString con
     }
   }
 
-  // Edición XE: bandera del país de la estación, al inicio de la información agregada
+  // Skywave FT8: bandera del país de la estación, al inicio de la información agregada
   if (dxCall.size () > 2)
     {
       auto const& entity = logBook.countries ()->lookup (dxCall);

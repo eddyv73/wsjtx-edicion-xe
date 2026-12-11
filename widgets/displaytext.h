@@ -45,7 +45,7 @@ public:
 
   Q_SIGNAL void selectCallsign (Qt::KeyboardModifiers);
   Q_SIGNAL void erased ();
-  // Edición XE: una estación decodificada, para el mapa en vivo
+  // Skywave FT8: una estación decodificada, para el mapa en vivo
   Q_SIGNAL void station_decoded (QString const& call, QString const& grid, int snr, QString const& band,
                                  bool is_cq, QString const& country, QString const& flag,
                                  float lat, float lon_east,
@@ -59,7 +59,7 @@ public:
 private:
   void AudioAlerts();
   QTimer alertsTimer;
-  void xe_style_block (QTextCursor const&);   // Edición XE
+  void xe_style_block (QTextCursor const&);   // Skywave FT8
   QString leftJustifyAppendage (QString message, QString const& appendage) const;
   void mouseDoubleClickEvent (QMouseEvent *) override;
 

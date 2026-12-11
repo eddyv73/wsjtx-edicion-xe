@@ -1428,7 +1428,7 @@ MainWindow::~MainWindow()
 //-------------------------------------------------------- writeSettings()
 void MainWindow::writeSettings()
 {
-  if (m_xeTxDock) m_settings->setValue ("XE/DockState", saveState (1));   // Edición XE
+  if (m_xeTxDock) m_settings->setValue ("XE/DockState", saveState (1));   // Skywave FT8
   m_settings->beginGroup("MainWindow");
   if (ui->actionSWL_Mode->isChecked ())
     {
@@ -4778,7 +4778,7 @@ void MainWindow::trim_view (bool checked)
   ui->tab->layout()->setSpacing(spacing);
 }
 
-// Edición XE: cabecera tipo tablero arriba de la ventana y botones de transmisión
+// Skywave FT8: cabecera tipo tablero arriba de la ventana y botones de transmisión
 // con estados claros: verde escuchando, azul listo para transmitir, rojo al aire.
 void MainWindow::setup_xe_look ()
 {
@@ -5082,7 +5082,7 @@ void MainWindow::setup_xe_look ()
   refresh_xe_look ();
 }
 
-// Edición XE: Enable Tx en gris (apagado), ámbar (armado para contestar solo),
+// Skywave FT8: Enable Tx en gris (apagado), ámbar (armado para contestar solo),
 // azul (Tx activado) y rojo mientras sale señal (propiedad xe="onair").
 void MainWindow::xe_style_auto_button (QString const& mode)
 {
@@ -5230,7 +5230,7 @@ void MainWindow::refresh_xe_look ()
     }
 }
 
-// Edición XE: mapa en vivo. Se crea una sola vez y sigue juntando estaciones aunque esté oculto.
+// Skywave FT8: mapa en vivo. Se crea una sola vez y sigue juntando estaciones aunque esté oculto.
 void MainWindow::ensure_live_map ()
 {
   if (m_mapWindow) return;
@@ -5249,7 +5249,7 @@ void MainWindow::ensure_live_map ()
   connect (ui->decodedTextBrowser, &DisplayText::station_decoded, m_mapWindow.data (), &MapWindow::add_decode);
 }
 
-// Edición XE: contestarle a un CQ desde el panel "¿A quién le contesto?" del mapa,
+// Skywave FT8: contestarle a un CQ desde el panel "¿A quién le contesto?" del mapa,
 // igual que hacer doble clic en esa línea de Band Activity
 void MainWindow::reply_from_live_map (QString const& line)
 {
@@ -17278,7 +17278,7 @@ void MainWindow::check_button_color()
       ui->pb10G->setVisible(false);
       ui->pb24G->setVisible(false);
     }
-    // Edición XE: Monitor verde suave; ámbar si está guardando audio (.wav)
+    // Skywave FT8: Monitor verde suave; ámbar si está guardando audio (.wav)
     ui->monitorButton->setStyleSheet (m_xeButtonBase + ((m_saveAll or m_saveDecoded)
       ? "QPushButton:checked{color:#ffb547;background:#3a2e14;border:1px solid #8a6424;}"
       : "QPushButton:checked{color:#3fd18b;background:#142c26;border:1px solid #2a8a5f;}"));
